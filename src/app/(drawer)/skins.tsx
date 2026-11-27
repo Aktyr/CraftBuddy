@@ -41,7 +41,9 @@ export default function SkinsScreen() {
               >
                 <View style={styles.preview}>
                   <BeerGlass
-                    layers={[{ beerType: "ipa", heightRatio: 0.6 }]}
+                    layers={[
+                      { id: `preview-${g.id}`, beerType: "ipa", heightRatio: 0.6 },
+                    ]}
                     size={64}
                     glassId={g.id}
                     backgroundColor="transparent"

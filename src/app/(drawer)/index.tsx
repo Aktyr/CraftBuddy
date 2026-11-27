@@ -93,7 +93,6 @@ export default function Home() {
         <BeerGlass
           layers={liquidLayers}
           size={130}
-          now={now}
           glassId={profile.preferredGlass}
           accessibilityLabel={`Бокал с ${liquidLayers.length} слоями пива`}
         />
