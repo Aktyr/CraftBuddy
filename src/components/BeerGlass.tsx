@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
+  SharedValue,
   useAnimatedProps,
   useSharedValue,
   withTiming,
@@ -20,13 +21,9 @@ const VIEWBOX_HEIGHT = 140;
 const GLASS_TOP = 10;
 const GLASS_BOTTOM = 130;
 const GLASS_INNER_HEIGHT = GLASS_BOTTOM - GLASS_TOP;
-/** Длительность анимации налива нового слоя. */
+/** Подъём жидкости при первом показе бокала. */
 const POUR_DURATION_MS = 600;
-/** Пауза между наливом соседних слоёв при первом появлении. */
-const POUR_STAGGER_MS = 80;
-/** Максимальная суммарная задержка налива, чтобы каскад не растягивался. */
-const POUR_MAX_STAGGER_MS = 640;
-/** Длительность плавного изменения уровня уже налитого слоя. */
+/** Плавное изменение уровня: выветривание и новые чекины. */
 const LEVEL_DURATION_MS = 900;
 const OVERLAP_PX = 3;
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
@@ -36,7 +33,6 @@ interface LayerGeometry {
   targetY: number;
   targetHeight: number;
   color: string;
-  delay: number;
 }
 
 /**
@@ -57,95 +53,43 @@ function buildLayerGeometry(layers: LiquidLayer[]): LayerGeometry[] {
       targetY: currentY - overlap,
       targetHeight: layerHeight + overlap,
       color: getBeerAccent(layer.beerType),
-      delay: Math.min(index * POUR_STAGGER_MS, POUR_MAX_STAGGER_MS),
     });
   });
 
   return geometry;
 }
 
-interface AnimatedLayerProps {
+interface LiquidRectProps {
   targetY: number;
   targetHeight: number;
   color: string;
-  /** Задержка налива при монтировании слоя. */
-  delay: number;
-  isFocused: boolean;
+  /** Высота жидкости от дна бокала в единицах viewBox. */
+  fillLevel: SharedValue<number>;
 }
 
 /**
- * Слой жидкости внутри бокала.
- *
- * Анимация налива выполняется ровно один раз — при монтировании слоя.
- * Дальнейшие изменения высоты (алкоголь выветривается) проигрываются как плавное
- * изменение уровня, без повторного «долива». Слой монтируется и размонтируется
- * по стабильному id чекина, поэтому тики времени не перезапускают налив.
+ * Слой жидкости. Собственной анимации у слоя нет: он просто обрезается
+ * по общему уровню жидкости. Поэтому слои не «проявляются» по отдельности
+ * посреди бокала — столб поднимается снизу как единое целое.
  */
-function AnimatedLayer({
-  targetY,
-  targetHeight,
-  color,
-  delay,
-  isFocused,
-}: AnimatedLayerProps) {
-  const animatedHeight = useSharedValue(0);
-  const animatedY = useSharedValue(targetY + targetHeight);
-  const isFirstAppearance = useRef(true);
+function LiquidRect({ targetY, targetHeight, color, fillLevel }: LiquidRectProps) {
+  const animatedProps = useAnimatedProps(() => {
+    const topEdge = GLASS_INNER_HEIGHT - fillLevel.value;
+    const visibleTop = Math.max(targetY, topEdge);
+    const visibleBottom = targetY + targetHeight;
 
-  useEffect(() => {
-    const emptyY = targetY + targetHeight;
-
-    if (!isFocused) {
-      cancelAnimation(animatedHeight);
-      cancelAnimation(animatedY);
-      animatedHeight.value = 0;
-      animatedY.value = emptyY;
-      // При возврате на экран наливаем заново, как при первом показе
-      isFirstAppearance.current = true;
-      return;
-    }
-
-    if (isFirstAppearance.current) {
-      isFirstAppearance.current = false;
-      animatedHeight.value = 0;
-      animatedY.value = emptyY;
-      const timer = setTimeout(() => {
-        const config = {
-          duration: POUR_DURATION_MS,
-          easing: Easing.out(Easing.cubic),
-        };
-        animatedHeight.value = withTiming(targetHeight, config);
-        animatedY.value = withTiming(targetY, config);
-      }, delay);
-      return () => clearTimeout(timer);
-    }
-
-    const config = {
-      duration: LEVEL_DURATION_MS,
-      easing: Easing.inOut(Easing.quad),
+    return {
+      y: visibleTop,
+      height: Math.max(0, visibleBottom - visibleTop),
     };
-    animatedHeight.value = withTiming(targetHeight, config);
-    animatedY.value = withTiming(targetY, config);
-  }, [
-    animatedHeight,
-    animatedY,
-    delay,
-    isFocused,
-    targetHeight,
-    targetY,
-  ]);
-
-  const animatedProps = useAnimatedProps(() => ({
-    y: animatedY.value,
-    height: Math.max(0, animatedHeight.value),
-  }));
+  });
 
   return (
     <AnimatedRect
       x={0}
-      y={targetY + targetHeight}
+      y={targetY}
       width={VIEWBOX_WIDTH}
-      height={0}
+      height={targetHeight}
       fill={color}
       animatedProps={animatedProps}
     />
@@ -170,6 +114,8 @@ export default function BeerGlass({
   const shape = getGlassShape(glassId);
   const outsideGlass = `M 0 0 H ${VIEWBOX_WIDTH} V ${VIEWBOX_HEIGHT} H 0 Z ${shape.outline}`;
   const [isFocused, setIsFocused] = useState(false);
+  const fillLevel = useSharedValue(0);
+  const isFirstFill = useRef(true);
   const unit = size / VIEWBOX_WIDTH;
   // Размеры для RN-вёрстки в px; координаты слоёв внутри SVG остаются в единицах viewBox
   const windowPxHeight = GLASS_INNER_HEIGHT * unit;
@@ -183,6 +129,27 @@ export default function BeerGlass({
   );
 
   const layerData = buildLayerGeometry(layers);
+  // Уровень жидкости — верхняя кромка самого верхнего слоя
+  const targetFill = layerData.length
+    ? GLASS_INNER_HEIGHT - layerData[layerData.length - 1].targetY
+    : 0;
+
+  useEffect(() => {
+    if (!isFocused) {
+      cancelAnimation(fillLevel);
+      fillLevel.value = 0;
+      // При возврате на экран наливаем заново, как при первом показе
+      isFirstFill.current = true;
+      return;
+    }
+
+    const config = isFirstFill.current
+      ? { duration: POUR_DURATION_MS, easing: Easing.out(Easing.cubic) }
+      : { duration: LEVEL_DURATION_MS, easing: Easing.inOut(Easing.quad) };
+
+    isFirstFill.current = false;
+    fillLevel.value = withTiming(targetFill, config);
+  }, [fillLevel, isFocused, targetFill]);
 
   return (
     <View
@@ -209,13 +176,12 @@ export default function BeerGlass({
           </Defs>
           <G clipPath={`url(#glassClip-${glassId})`}>
             {layerData.map((data) => (
-              <AnimatedLayer
+              <LiquidRect
                 key={data.id}
                 targetY={data.targetY}
                 targetHeight={data.targetHeight}
                 color={data.color}
-                delay={data.delay}
-                isFocused={isFocused}
+                fillLevel={fillLevel}
               />
             ))}
           </G>

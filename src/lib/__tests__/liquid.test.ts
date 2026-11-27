@@ -128,4 +128,10 @@ describe("buildLiquidLayers", () => {
 
     expect(buildLiquidLayers([makeCheckin()], broken, NOW)).toEqual([]);
   });
+
+  it("не рисует слой для чекина из будущего", () => {
+    const future = makeCheckin({ id: "future", timestamp: NOW + 60 * MINUTE });
+
+    expect(buildLiquidLayers([future], profile, NOW)).toEqual([]);
+  });
 });
