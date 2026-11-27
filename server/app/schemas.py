@@ -1,0 +1,127 @@
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
+
+
+class ApiModel(BaseModel):
+    """Тело запросов и ответов — в camelCase, как в TypeScript-клиенте."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        from_attributes=True,
+    )
+
+
+class ProfileOut(ApiModel):
+    weight_kg: float
+    gender: str
+    preferred_glass: str
+    xp: int
+    level: int
+    companion_skin: str
+    updated_at: int
+
+
+class UserOut(ApiModel):
+    id: str
+    first_name: str
+    last_name: str
+    birthday: str
+    gender: str
+    photo_url: str
+    profile: ProfileOut | None = None
+
+
+class CheckinIn(ApiModel):
+    id: str = Field(min_length=1, max_length=64)
+    beer_name: str
+    volume_ml: float = Field(ge=0, le=5000)
+    abv: float = Field(ge=0, le=100)
+    rating: float = Field(default=0, ge=0, le=5)
+    glass_type: str = "pint"
+    beer_type: str = "light"
+    taste_tags: list[str] = Field(default_factory=list)
+    timestamp: int
+    scanned_barcode: str | None = None
+    beer_id: str | None = None
+    brewery: str | None = None
+    note: str | None = None
+    place_name: str | None = None
+    lat: float | None = None
+    lon: float | None = None
+    updated_at: int | None = None
+    deleted_at: int | None = None
+
+
+class CheckinOut(CheckinIn):
+    updated_at: int
+    deleted_at: int | None = None
+
+
+class BeerOut(ApiModel):
+    id: str
+    barcode: str | None
+    name: str
+    brewery: str
+    style: str
+    abv: float
+    ibu: float | None
+    rating: float | None
+    rating_count: int
+    source: str
+    source_url: str
+    image_url: str
+
+
+class ReviewOut(ApiModel):
+    id: str
+    beer_id: str | None
+    source: str
+    author: str
+    rating: float | None
+    text: str
+    published_at: int | None
+    source_url: str
+
+
+class StartRequest(ApiModel):
+    state: str = Field(min_length=8, max_length=128)
+    code_verifier: str = Field(min_length=43, max_length=128)
+    platform: Literal["native", "web"] = "native"
+
+
+class StartResponse(ApiModel):
+    authorize_url: str
+
+
+class TicketRequest(ApiModel):
+    ticket: str = Field(min_length=8, max_length=64)
+
+
+class RefreshRequest(ApiModel):
+    refresh_token: str
+
+
+class TokenResponse(ApiModel):
+    access_token: str
+    refresh_token: str
+    user: UserOut
+
+
+class ProfilePatch(ApiModel):
+    weight_kg: float | None = Field(default=None, ge=30, le=300)
+    gender: Literal["male", "female"] | None = None
+    preferred_glass: str | None = Field(default=None, max_length=20)
+    companion_skin: str | None = Field(default=None, max_length=40)
+
+
+class SyncRequest(ApiModel):
+    since: int = 0
+    checkins: list[CheckinIn] = Field(default_factory=list)
+
+
+class SyncResponse(ApiModel):
+    server_time: int
+    checkins: list[CheckinOut]

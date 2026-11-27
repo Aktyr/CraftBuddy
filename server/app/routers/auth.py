@@ -1,0 +1,193 @@
+import base64
+import hashlib
+import secrets
+from datetime import date
+from urllib.parse import urlencode
+
+import jwt
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import RedirectResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import vk
+from ..age import is_adult, parse_birthday
+from ..config import settings
+from ..db import get_db
+from ..models import AuthTicket, PkceSession, Profile, User, now_ms
+from ..schemas import (
+    RefreshRequest,
+    StartRequest,
+    StartResponse,
+    TicketRequest,
+    TokenResponse,
+)
+from ..security import REFRESH, create_access_token, create_refresh_token, decode_token
+from ..serializers import user_to_out
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def _code_challenge(verifier: str) -> str:
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+
+
+def _authorize_url(state: str, challenge: str) -> str:
+    query = urlencode(
+        {
+            "response_type": "code",
+            "client_id": settings.vk_client_id,
+            "redirect_uri": settings.vk_redirect_uri,
+            "state": state,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+            "scope": "email",
+        }
+    )
+    return f"{settings.vk_authorize_url}?{query}"
+
+
+def _redirect(
+    platform: str, *, ticket: str | None = None, error: str | None = None
+) -> RedirectResponse:
+    base = settings.app_web_url if platform == "web" else settings.app_deep_link
+    params = {key: value for key, value in {"ticket": ticket, "error": error}.items() if value}
+    url = f"{base}?{urlencode(params)}" if params else base
+    return RedirectResponse(url, status_code=status.HTTP_302_FOUND)
+
+
+def _upsert_user(db: Session, vk_user: vk.VkUser) -> User:
+    user = None
+    if vk_user.vk_id:
+        user = db.scalar(select(User).where(User.vk_id == vk_user.vk_id))
+
+    if user is None:
+        user = User(vk_id=vk_user.vk_id or None)
+        db.add(user)
+        db.flush()
+        db.add(Profile(user_id=user.id, gender=vk_user.gender))
+
+    user.first_name = vk_user.first_name
+    user.last_name = vk_user.last_name
+    user.birthday = vk_user.birthday
+    user.gender = vk_user.gender
+    user.photo_url = vk_user.photo_url
+    user.last_login_at = now_ms()
+    db.commit()
+    return user
+
+
+def _tokens(db: Session, user: User) -> TokenResponse:
+    return TokenResponse(
+        access_token=create_access_token(user.id),
+        refresh_token=create_refresh_token(user.id),
+        user=user_to_out(user, db.get(Profile, user.id)),
+    )
+
+
+@router.post("/vk/start", response_model=StartResponse)
+def start(payload: StartRequest, db: Session = Depends(get_db)) -> StartResponse:
+    """Запоминает code_verifier и отдаёт URL авторизации VK ID.
+
+    Секрет приложения не покидает сервер: обмен кода тоже делает сервер,
+    а challenge считается здесь, чтобы клиент не тащил криптографию.
+    """
+    db.merge(
+        PkceSession(
+            state=payload.state,
+            code_verifier=payload.code_verifier,
+            platform=payload.platform,
+            created_at=now_ms(),
+        )
+    )
+    db.commit()
+    return StartResponse(
+        authorize_url=_authorize_url(payload.state, _code_challenge(payload.code_verifier))
+    )
+
+
+@router.get("/vk/callback")
+async def callback(
+    code: str = Query(""),
+    state: str = Query(""),
+    device_id: str = Query(""),
+    error: str = Query(""),
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    """Принимает редирект VK, проверяет возраст и возвращает приложению одноразовый тикет."""
+    session = db.get(PkceSession, state)
+    if session is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown or expired state")
+
+    db.delete(session)
+    db.commit()
+
+    if error:
+        return _redirect(session.platform, error=error)
+    if not code:
+        return _redirect(session.platform, error="cancelled")
+
+    try:
+        if settings.mock_vk:
+            vk_user = await vk.mock_user()
+        else:
+            access_token = await vk.exchange_code(code, session.code_verifier, device_id)
+            vk_user = await vk.fetch_user(access_token, device_id)
+    except vk.VkError:
+        return _redirect(session.platform, error="vk_unavailable")
+
+    birthday = parse_birthday(vk_user.birthday)
+    if birthday is None:
+        return _redirect(session.platform, error="birthday_required")
+    if not is_adult(birthday, date.today()):
+        return _redirect(session.platform, error="age_restricted")
+
+    user = _upsert_user(db, vk_user)
+    ticket = AuthTicket(
+        ticket=secrets.token_urlsafe(32),
+        user_id=user.id,
+        platform=session.platform,
+        expires_at=now_ms() + settings.ticket_ttl_seconds * 1000,
+    )
+    db.add(ticket)
+    db.commit()
+
+    return _redirect(session.platform, ticket=ticket.ticket)
+
+
+@router.post("/vk/ticket", response_model=TokenResponse)
+def exchange_ticket(payload: TicketRequest, db: Session = Depends(get_db)) -> TokenResponse:
+    ticket = db.get(AuthTicket, payload.ticket)
+    if ticket is None or ticket.expires_at < now_ms():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired ticket")
+
+    user = db.get(User, ticket.user_id)
+    db.delete(ticket)
+    db.commit()
+
+    if user is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown user")
+    return _tokens(db, user)
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh(payload: RefreshRequest, db: Session = Depends(get_db)) -> TokenResponse:
+    try:
+        data = decode_token(payload.refresh_token)
+    except jwt.PyJWTError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
+
+    if data.get("type") != REFRESH:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong token type")
+
+    user = db.get(User, data.get("sub"))
+    if user is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Unknown user")
+    return _tokens(db, user)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout() -> None:
+    """JWT stateless: клиент просто удаляет токены. Точка расширения для blacklist."""
+    return None
