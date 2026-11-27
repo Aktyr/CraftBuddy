@@ -1,7 +1,11 @@
 import { Checkin, UserProfile } from "../../types";
 import { calculateBac } from "../bac";
 
-const profile: UserProfile = { weightKg: 70, gender: "male" };
+const profile: UserProfile = {
+  weightKg: 70,
+  gender: "male",
+  preferredGlass: "pint",
+};
 
 const makeCheckin = (
   volumeMl: number,
@@ -43,7 +47,11 @@ describe("calculateBac", () => {
   });
 
   it("женский BAC выше при тех же параметрах", () => {
-    const female: UserProfile = { weightKg: 70, gender: "female" };
+    const female: UserProfile = {
+      weightKg: 70,
+      gender: "female",
+      preferredGlass: "pint",
+    };
     const now = Date.now();
     const maleBac = calculateBac([makeCheckin(500, 5, 60)], profile, now);
     const femaleBac = calculateBac([makeCheckin(500, 5, 60)], female, now);

@@ -25,7 +25,8 @@ export default function SettingsScreen() {
   }, [profile]);
 
   const save = () => {
-    setProfile({ weightKg: Math.round(weight), gender });
+    if (!profile) return;
+    setProfile({ ...profile, weightKg: Math.round(weight), gender });
     showInfo("Сохранено", "Профиль обновлён.");
   };
 
