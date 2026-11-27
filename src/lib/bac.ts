@@ -35,8 +35,12 @@ export function calculateCheckinBac(
   // Некорректный вес дал бы деление на ноль и NaN в геометрии бокала
   if (!(profile.weightKg > 0)) return 0;
 
-  const rawBac = rawBacOf(checkin, profile);
   const minutesPassed = (now - checkin.timestamp) / 60_000;
+  // Доза ещё не выпита на этот момент: вклада быть не может.
+  // Без этой проверки график прошлого рос бы с каждым новым чекином.
+  if (minutesPassed < 0) return 0;
+
+  const rawBac = rawBacOf(checkin, profile);
 
   // Квадратичная кривая всасывания: 0 в момент 0, 1 в момент ABSORPTION_MIN
   let absorptionFactor = 1;
@@ -65,9 +69,13 @@ export function calculateCheckinProjectedBac(
 ): number {
   if (!(profile.weightKg > 0)) return 0;
 
-  // Отрицательное время (часы съехали) не должно завышать прогноз
-  const hoursPassed = Math.max(0, now - checkin.timestamp) / 3_600_000;
-  return Math.max(0, rawBacOf(checkin, profile) - ELIMINATION_RATE * hoursPassed);
+  const elapsedMs = now - checkin.timestamp;
+  if (elapsedMs < 0) return 0;
+
+  return Math.max(
+    0,
+    rawBacOf(checkin, profile) - ELIMINATION_RATE * (elapsedMs / 3_600_000),
+  );
 }
 
 /**

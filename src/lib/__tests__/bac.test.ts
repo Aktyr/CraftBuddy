@@ -72,4 +72,24 @@ describe("calculateBac", () => {
   it("не уходит в минус", () => {
     expect(calculateBac([makeCheckin(100, 4, 10_000)], profile)).toBe(0);
   });
+
+  it("не учитывает чекин, который ещё не случился", () => {
+    const now = Date.now();
+    const future = makeCheckin(500, 5, -120);
+
+    expect(calculateBac([future], profile, now)).toBe(0);
+  });
+
+  it("новый чекин не поднимает кривую прошлого", () => {
+    const now = Date.now();
+    const past = makeCheckin(500, 5, 120);
+    const future = makeCheckin(500, 5, -60);
+    const moment = now - 30 * 60_000;
+
+    const before = calculateBac([past], profile, moment);
+    const after = calculateBac([past, future], profile, moment);
+
+    expect(before).toBeGreaterThan(0);
+    expect(after).toBeCloseTo(before, 12);
+  });
 });
