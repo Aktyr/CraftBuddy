@@ -1,6 +1,6 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -37,6 +37,7 @@ interface LayerGeometry {
 
 /**
  * Раскладывает слои снизу вверх: первый чекин у дна, последний — сверху.
+ * Координаты считаются от дна бокала (0..GLASS_INNER_HEIGHT).
  * Чистая функция, чтобы геометрия не зависела от мутаций в теле рендера.
  */
 function buildLayerGeometry(layers: LiquidLayer[]): LayerGeometry[] {
@@ -72,22 +73,29 @@ interface LiquidRectProps {
  * по общему уровню жидкости. Поэтому слои не «проявляются» по отдельности
  * посреди бокала — столб поднимается снизу как единое целое.
  */
-function LiquidRect({ targetY, targetHeight, color, fillLevel }: LiquidRectProps) {
+function LiquidRect({
+  targetY,
+  targetHeight,
+  color,
+  fillLevel,
+}: LiquidRectProps) {
   const animatedProps = useAnimatedProps(() => {
-    const topEdge = GLASS_INNER_HEIGHT - fillLevel.value;
-    const visibleTop = Math.max(targetY, topEdge);
-    const visibleBottom = targetY + targetHeight;
+    // Координаты слоя считаются от дна, а viewBox бокала начинается выше
+    const layerTop = targetY + GLASS_TOP;
+    const layerBottom = layerTop + targetHeight;
+    const topEdge = GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value;
+    const visibleTop = Math.max(layerTop, topEdge);
 
     return {
       y: visibleTop,
-      height: Math.max(0, visibleBottom - visibleTop),
+      height: Math.max(0, layerBottom - visibleTop),
     };
   });
 
   return (
     <AnimatedRect
       x={0}
-      y={targetY}
+      y={targetY + GLASS_TOP}
       width={VIEWBOX_WIDTH}
       height={targetHeight}
       fill={color}
@@ -116,10 +124,13 @@ export default function BeerGlass({
   const [isFocused, setIsFocused] = useState(false);
   const fillLevel = useSharedValue(0);
   const isFirstFill = useRef(true);
-  const unit = size / VIEWBOX_WIDTH;
-  // Размеры для RN-вёрстки в px; координаты слоёв внутри SVG остаются в единицах viewBox
-  const windowPxHeight = GLASS_INNER_HEIGHT * unit;
   const height = size * (VIEWBOX_HEIGHT / VIEWBOX_WIDTH);
+
+  // На экране скинов одновременно живёт несколько бокалов, и у выбранного
+  // id клипа совпадал бы с бокалом на главном экране. Повторяющийся id ломает
+  // клип на нативной стороне, поэтому делаем его уникальным для инстанса.
+  const instanceId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const clipId = `glassClip-${glassId}-${instanceId}`;
 
   useFocusEffect(
     useCallback(() => {
@@ -158,86 +169,56 @@ export default function BeerGlass({
       accessibilityRole="image"
       accessibilityLabel={accessibilityLabel}
     >
-      <View
-        style={[
-          styles.liquidWindow,
-          { top: GLASS_TOP * unit, height: windowPxHeight },
-        ]}
+      <Svg
+        width={size}
+        height={height}
+        viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
       >
-        <Svg
-          width={size}
-          height={windowPxHeight}
-          viewBox={`0 0 ${VIEWBOX_WIDTH} ${GLASS_INNER_HEIGHT}`}
-        >
-          <Defs>
-            <ClipPath id={`glassClip-${glassId}`}>
-              <Path d={shape.innerOutline} />
-            </ClipPath>
-          </Defs>
-          <G clipPath={`url(#glassClip-${glassId})`}>
-            {layerData.map((data) => (
-              <LiquidRect
-                key={data.id}
-                targetY={data.targetY}
-                targetHeight={data.targetHeight}
-                color={data.color}
-                fillLevel={fillLevel}
-              />
-            ))}
-          </G>
-        </Svg>
-      </View>
-      <View style={styles.overlay}>
-        <Svg
-          width={size}
-          height={height}
-          viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
-        >
-          <Path d={outsideGlass} fill={backgroundColor} fillRule="evenodd" />
+        <Defs>
+          {/* Клип по внешнему контуру: жидкость уходит под обводку бокала,
+              поэтому между ней и стенкой не остаётся светлой щели */}
+          <ClipPath id={clipId}>
+            <Path d={shape.outline} />
+          </ClipPath>
+        </Defs>
+        <G clipPath={`url(#${clipId})`}>
+          {layerData.map((data) => (
+            <LiquidRect
+              key={data.id}
+              targetY={data.targetY}
+              targetHeight={data.targetHeight}
+              color={data.color}
+              fillLevel={fillLevel}
+            />
+          ))}
+        </G>
+        <Path d={outsideGlass} fill={backgroundColor} fillRule="evenodd" />
+        <Path
+          d={shape.outline}
+          fill="none"
+          stroke={colors.textPrimary}
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
+        {shape.handlePath && (
           <Path
-            d={shape.outline}
+            d={shape.handlePath}
             fill="none"
             stroke={colors.textPrimary}
             strokeWidth="3"
+            strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {shape.handlePath && (
-            <Path
-              d={shape.handlePath}
-              fill="none"
-              stroke={colors.textPrimary}
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          )}
-          <Path
-            d={shape.highlightPath}
-            fill="none"
-            stroke={colors.surface}
-            strokeWidth="2"
-            opacity="0.4"
-            strokeLinecap="round"
-          />
-        </Svg>
-      </View>
+        )}
+        <Path
+          d={shape.highlightPath}
+          fill="none"
+          stroke={colors.surface}
+          strokeWidth="2"
+          opacity="0.4"
+          strokeLinecap="round"
+        />
+      </Svg>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  liquidWindow: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    overflow: "hidden",
-  },
-  overlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    pointerEvents: "none",
-  },
-});
