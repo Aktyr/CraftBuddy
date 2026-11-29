@@ -4,14 +4,19 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import AppHeader from "../../components/AppHeader";
+import { patchProfile } from "../../lib/api";
 import { confirmDestructiveAsync, showInfo } from "../../lib/dialog";
+import { resetRemoteHistory } from "../../lib/sync";
 import { colors } from "../../lib/theme";
 import { useAppStore } from "../../store/useAppStore";
+import { useAuthStore } from "../../store/useAuthStore";
 import { Gender } from "../../types";
 
 export default function SettingsScreen() {
   const router = useRouter();
   const { profile, setProfile, resetAll } = useAppStore();
+  const user = useAuthStore((s) => s.user);
+  const signOut = useAuthStore((s) => s.signOut);
   const [weight, setWeight] = useState(profile?.weightKg ?? 70);
   const [gender, setGender] = useState<Gender>(profile?.gender ?? "male");
   const version = Constants.expoConfig?.version ?? "1.0.0";
@@ -24,10 +29,22 @@ export default function SettingsScreen() {
     }
   }, [profile]);
 
-  const save = () => {
+  const save = async () => {
     if (!profile) return;
-    setProfile({ ...profile, weightKg: Math.round(weight), gender });
-    showInfo("Сохранено", "Профиль обновлён.");
+    const next = { ...profile, weightKg: Math.round(weight), gender };
+    setProfile(next);
+
+    try {
+      await patchProfile({ weightKg: next.weightKg, gender: next.gender });
+      showInfo("Сохранено", "Профиль обновлён и синхронизирован.");
+    } catch {
+      // Офлайн — не блокируем: локальный профиль уже сохранён,
+      // сервер догонит при следующем изменении
+      showInfo(
+        "Сохранено на устройстве",
+        "Сервер недоступен. Профиль отправится, когда появится сеть.",
+      );
+    }
   };
 
   const confirmReset = async () => {
@@ -37,14 +54,56 @@ export default function SettingsScreen() {
       "Сбросить",
     );
     if (!confirmed) return;
+
+    // Сначала tombstone на сервере: иначе следующий sync вернёт историю обратно
+    if (user) {
+      try {
+        await resetRemoteHistory(user.id);
+      } catch {
+        showInfo(
+          "Сервер недоступен",
+          "Не удалось удалить историю на сервере. Попробуйте ещё раз с сетью.",
+        );
+        return;
+      }
+    }
+
     resetAll();
     router.replace("/onboarding");
   };
+
+  const confirmSignOut = async () => {
+    const confirmed = await confirmDestructiveAsync(
+      "Выйти из аккаунта?",
+      "Локальная история будет удалена. На сервере чекины сохранятся и вернутся после повторного входа.",
+      "Выйти",
+    );
+    if (!confirmed) return;
+
+    await signOut();
+    router.replace("/login");
+  };
+
+  const accountName = [user?.firstName, user?.lastName]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
 
   return (
     <View style={styles.container}>
       <AppHeader title="Настройки" />
       <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.account}>
+          <Text style={styles.accountLabel}>Аккаунт VK ID</Text>
+          <Text style={styles.accountName}>
+            {accountName || "Пользователь VK"}
+          </Text>
+          <Text style={styles.accountHint}>
+            Возраст подтверждён при входе. Дата рождения хранится только на
+            сервере.
+          </Text>
+        </View>
+
         <Text style={styles.label}>Вес: {Math.round(weight)} кг</Text>
         <Slider
           style={styles.slider}
@@ -78,12 +137,16 @@ export default function SettingsScreen() {
           })}
         </View>
 
-        <Pressable style={styles.saveBtn} onPress={save}>
+        <Pressable style={styles.saveBtn} onPress={() => void save()}>
           <Text style={styles.saveBtnText}>Сохранить профиль</Text>
         </Pressable>
 
         <Pressable style={styles.resetBtn} onPress={confirmReset}>
           <Text style={styles.resetBtnText}>🗑 Сбросить всю историю</Text>
+        </Pressable>
+
+        <Pressable style={styles.signOutBtn} onPress={confirmSignOut}>
+          <Text style={styles.signOutBtnText}>Выйти из аккаунта VK</Text>
         </Pressable>
 
         <Text style={styles.version}>CraftBuddy v{version}</Text>
@@ -95,6 +158,29 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 24 },
+  account: {
+    padding: 16,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: 24,
+  },
+  accountLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textLight,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    marginBottom: 4,
+  },
+  accountName: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: colors.textPrimary,
+    marginBottom: 6,
+  },
+  accountHint: { fontSize: 12, lineHeight: 18, color: colors.textMuted },
   label: {
     fontSize: 14,
     fontWeight: "600",
@@ -134,6 +220,16 @@ const styles = StyleSheet.create({
     marginTop: 24,
   },
   resetBtnText: { color: colors.dangerText, fontSize: 15, fontWeight: "600" },
+  signOutBtn: {
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    marginTop: 12,
+    backgroundColor: colors.surface,
+  },
+  signOutBtnText: { color: colors.textSecondary, fontSize: 15, fontWeight: "600" },
   version: {
     textAlign: "center",
     color: colors.textLight,

@@ -49,6 +49,7 @@ export interface AppState {
   setProfile: (profile: UserProfile) => void;
   addCheckin: (checkin: Checkin) => boolean;
   updateCheckin: (id: string, patch: Partial<Checkin>) => boolean;
+  setCheckins: (checkins: Checkin[]) => void;
   drinkWater: () => void;
   resetAll: () => void;
   resetBac: () => void;
@@ -62,6 +63,7 @@ const initialState: Omit<
   | "setProfile"
   | "addCheckin"
   | "updateCheckin"
+  | "setCheckins"
   | "drinkWater"
   | "resetAll"
   | "resetBac"
@@ -144,6 +146,7 @@ export const useAppStore = create<AppState>()(
         set({ checkins: newCheckins });
         return true;
       },
+      setCheckins: (checkins) => set({ checkins }),
       drinkWater: () => {
         const state = get();
         const newWaterCount = state.waterCount + 1;

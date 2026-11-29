@@ -26,6 +26,7 @@ import {
   TYPE_LABELS,
 } from "../lib/constants";
 import { colors } from "../lib/theme";
+import { requestSync } from "../lib/sync";
 import { useAppStore } from "../store/useAppStore";
 import { BeerType, Checkin, TasteTag } from "../types";
 
@@ -154,6 +155,7 @@ export default function CheckinScreen() {
       });
       if (success) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        requestSync();
         router.back();
       } else {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -175,6 +177,7 @@ export default function CheckinScreen() {
       const success = addCheckin(checkin);
       if (success) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        requestSync();
         if (params.returnTo === "home") {
           router.replace("/");
         } else {
