@@ -107,7 +107,17 @@ export default function ScannerScreen() {
         <Text style={styles.text}>
           Камера используется только для сканирования штрихкодов пива.
         </Text>
-        <Pressable style={styles.button} onPress={requestPermission}>
+        <Pressable
+          style={styles.button}
+          onPress={() => {
+            requestPermission().catch((err) => {
+              console.warn("Ошибка доступа к камере на вебе:", err);
+              alert(
+                "Не удалось получить доступ к камере. Убедитесь, что устройство имеет камеру и разрешение выдано.",
+              );
+            });
+          }}
+        >
           <Text style={styles.buttonText}>Разрешить доступ</Text>
         </Pressable>
         <Pressable style={styles.cancel} onPress={() => router.back()}>
