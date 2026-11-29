@@ -4,13 +4,17 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .db import create_all
+from .db import SessionLocal, create_all
+from .parsers.ingest import seed_if_empty
 from .routers import auth, beers, checkins, me, reviews, sync
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     create_all()
+    # Первый запуск: лента отзывов наполняется из коммитимых снапшотов
+    with SessionLocal() as db:
+        seed_if_empty(db)
     yield
 
 
