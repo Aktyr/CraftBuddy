@@ -3,10 +3,17 @@ import { Drawer } from "expo-router/drawer";
 import { getVisibleMenuItems } from "../../lib/menu";
 import { colors } from "../../lib/theme";
 import { useAppStore } from "../../store/useAppStore";
+import { useAuthHydration, useAuthStore } from "../../store/useAuthStore";
 
 export default function DrawerLayout() {
   const profile = useAppStore((s) => s.profile);
   const hasHydrated = useAppStore((s) => s.hasHydrated);
+  const authStatus = useAuthStore((s) => s.status);
+  useAuthHydration();
+
+  // Жёсткий возрастной гейт: без подтверждённого входа через VK в приложение не попасть
+  if (authStatus === "idle" || authStatus === "loading") return null;
+  if (authStatus !== "authenticated") return <Redirect href="/login" />;
 
   // Гейт допустим только ниже корня: корневой навигатор уже смонтирован
   if (!hasHydrated) return null;

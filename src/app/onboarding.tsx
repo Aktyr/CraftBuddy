@@ -2,26 +2,59 @@ import Slider from "@react-native-community/slider";
 import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { patchProfile } from "../lib/api";
 import { GLASSES } from "../lib/constants";
 import { colors } from "../lib/theme";
 import { useAppStore } from "../store/useAppStore";
+import { useAuthHydration, useAuthStore } from "../store/useAuthStore";
 import { Gender } from "../types";
 
 export default function Onboarding() {
+  const status = useAuthStore((s) => s.status);
+  useAuthHydration();
+
+  if (status === "idle" || status === "loading") return null;
+  if (status === "anonymous") return <Redirect href="/login" />;
+
+  return <OnboardingForm />;
+}
+
+function OnboardingForm() {
   const profile = useAppStore((s) => s.profile);
   const setProfile = useAppStore((s) => s.setProfile);
+  const user = useAuthStore((s) => s.user);
   const router = useRouter();
-  const [weight, setWeight] = useState(70);
-  const [gender, setGender] = useState<Gender | null>(null);
+
+  const serverProfile = user?.profile;
+  const [weight, setWeight] = useState(
+    Math.round(serverProfile?.weightKg ?? 70),
+  );
+  const [gender, setGender] = useState<Gender | null>(
+    serverProfile?.gender ?? null,
+  );
 
   const canContinue = gender !== null;
 
   if (profile) return <Redirect href="/" />;
 
+  const preferredGlass =
+    GLASSES.find((glass) => glass.id === serverProfile?.preferredGlass)?.id ??
+    GLASSES[0].id;
+
+  const fullName = [user?.firstName, user?.lastName]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>CraftBuddy</Text>
-      <Text style={styles.subtitle}>Немного о вас — нужно для расчёта BAC</Text>
+      <Text style={styles.subtitle}>
+        Немного о вас — нужно для расчёта BAC
+      </Text>
+      {fullName ? (
+        <Text style={styles.account}>VK: {fullName}</Text>
+      ) : null}
 
       <View style={styles.block}>
         <Text style={styles.label}>Вес: {Math.round(weight)} кг</Text>
@@ -78,10 +111,16 @@ export default function Onboarding() {
         style={[styles.button, !canContinue && styles.buttonDisabled]}
         disabled={!canContinue}
         onPress={() => {
-          setProfile({
+          const next = {
             weightKg: Math.round(weight),
             gender: gender!,
-            preferredGlass: GLASSES[0].id,
+            preferredGlass,
+          };
+          setProfile(next);
+          // Профиль нужен и на сервере: ошибка сети не блокирует вход,
+          // при следующем сохранении настроек данные догонят
+          void patchProfile(next).catch((error) => {
+            console.warn("Не удалось сохранить профиль на сервере:", error);
           });
           router.replace("/");
         }}
@@ -105,7 +144,12 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     marginBottom: 8,
   },
-  subtitle: { fontSize: 14, color: colors.textSecondary, marginBottom: 32 },
+  subtitle: { fontSize: 14, color: colors.textSecondary, marginBottom: 8 },
+  account: {
+    fontSize: 12,
+    color: colors.textLight,
+    marginBottom: 28,
+  },
   block: { marginBottom: 28 },
   label: {
     fontSize: 16,

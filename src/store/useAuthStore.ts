@@ -1,0 +1,175 @@
+import * as WebBrowser from "expo-web-browser";
+import { useEffect } from "react";
+import { Platform } from "react-native";
+import { create } from "zustand";
+import {
+  ApiError,
+  ApiUser,
+  clearTokens,
+  exchangeTicket,
+  fetchMe,
+  loadStoredTokens,
+  patchProfile,
+  startVk,
+} from "../lib/api";
+import { authErrorMessage, parseAuthRedirect } from "../lib/authRedirect";
+import { clearSyncState, setSyncUser, syncCheckins } from "../lib/sync";
+import { useAppStore } from "./useAppStore";
+
+export type AuthStatus = "idle" | "loading" | "anonymous" | "authenticated";
+
+interface AuthState {
+  status: AuthStatus;
+  user: ApiUser | null;
+  error: string | null;
+  hydrate: () => Promise<void>;
+  signIn: () => Promise<void>;
+  completeTicket: (ticket: string) => Promise<void>;
+  signOut: () => Promise<void>;
+  refreshUser: () => Promise<void>;
+  clearError: () => void;
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  return "Сервер недоступен. Проверьте, что API запущен.";
+}
+
+/**
+ * Номер поколения сессии. Гидратация и обмен тикета идут параллельно на
+ * экране возврата: устаревшая операция не должна перезаписать более свежий вход.
+ */
+let sessionEpoch = 0;
+
+/** Отправляет локальный профиль на сервер, чтобы устройства видели одни данные. */
+async function pushLocalProfile(): Promise<void> {
+  const profile = useAppStore.getState().profile;
+  if (!profile) return;
+
+  try {
+    await patchProfile({
+      weightKg: profile.weightKg,
+      gender: profile.gender,
+      preferredGlass: profile.preferredGlass,
+    });
+  } catch (error) {
+    console.warn("Не удалось сохранить профиль на сервере:", error);
+  }
+}
+
+export const useAuthStore = create<AuthState>()((set, get) => ({
+  status: "idle",
+  user: null,
+  error: null,
+
+  hydrate: async () => {
+    if (get().status !== "idle") return;
+    const epoch = ++sessionEpoch;
+    set({ status: "loading" });
+
+    const stored = await loadStoredTokens();
+    if (epoch !== sessionEpoch) return;
+
+    if (!stored) {
+      set({ status: "anonymous" });
+      return;
+    }
+
+    try {
+      const user = await fetchMe();
+      if (epoch !== sessionEpoch) return;
+      set({ status: "authenticated", user, error: null });
+      setSyncUser(user.id);
+      void syncCheckins(user.id);
+    } catch {
+      if (epoch !== sessionEpoch) return;
+      await clearTokens();
+      set({ status: "anonymous", user: null });
+    }
+  },
+
+  signIn: async () => {
+    if (get().status === "loading") return;
+    set({ status: "loading", error: null });
+
+    try {
+      const platform = Platform.OS === "web" ? "web" : "native";
+      const { authorizeUrl, redirectUrl } = await startVk(platform);
+
+      if (Platform.OS === "web") {
+        // Полный переход на сервер: он вернёт нас на /auth/callback?ticket=…
+        set({ status: "anonymous" });
+        if (typeof window !== "undefined") window.location.assign(authorizeUrl);
+        return;
+      }
+
+      const result = await WebBrowser.openAuthSessionAsync(
+        authorizeUrl,
+        redirectUrl,
+      );
+
+      if (result.type !== "success") {
+        set({ status: "anonymous", error: authErrorMessage("cancelled") });
+        return;
+      }
+
+      const { ticket, error } = parseAuthRedirect(result.url);
+      if (error || !ticket) {
+        set({ status: "anonymous", error: authErrorMessage(error) });
+        return;
+      }
+
+      await get().completeTicket(ticket);
+    } catch (error) {
+      set({ status: "anonymous", error: describeError(error) });
+    }
+  },
+
+  completeTicket: async (ticket) => {
+    const epoch = ++sessionEpoch;
+    set({ status: "loading", error: null });
+
+    try {
+      const auth = await exchangeTicket(ticket);
+      if (epoch !== sessionEpoch) return;
+      set({ status: "authenticated", user: auth.user, error: null });
+      setSyncUser(auth.user.id);
+      await pushLocalProfile();
+      void syncCheckins(auth.user.id);
+    } catch (error) {
+      if (epoch !== sessionEpoch) throw error;
+      const message = describeError(error);
+      set({ status: "anonymous", user: null, error: message });
+      throw error;
+    }
+  },
+
+  signOut: async () => {
+    sessionEpoch += 1;
+    const userId = get().user?.id;
+    setSyncUser(null);
+    await clearTokens();
+    set({ status: "anonymous", user: null, error: null });
+    if (userId) await clearSyncState(userId);
+    // Локальные данные принадлежат вошедшему пользователю — не показываем их следующему
+    useAppStore.getState().resetAll();
+  },
+
+  refreshUser: async () => {
+    if (get().status !== "authenticated") return;
+    const user = await fetchMe();
+    set({ user });
+  },
+
+  clearError: () => set({ error: null }),
+}));
+
+/** Загружает сохранённую сессию один раз при монтировании экрана. */
+export function useAuthHydration(): void {
+  const status = useAuthStore((state) => state.status);
+  const hydrate = useAuthStore((state) => state.hydrate);
+
+  useEffect(() => {
+    if (status === "idle") void hydrate();
+  }, [hydrate, status]);
+}

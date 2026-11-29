@@ -1,0 +1,269 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
+import { Platform } from "react-native";
+import { BeerType, GlassId, TasteTag } from "../types";
+
+const TOKENS_KEY = "craftbuddy-auth-tokens";
+
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+export interface ApiProfile {
+  weightKg: number;
+  gender: "male" | "female";
+  preferredGlass: GlassId;
+  xp: number;
+  level: number;
+  companionSkin: string;
+  updatedAt: number;
+}
+
+export interface ApiUser {
+  id: string;
+  firstName: string;
+  lastName: string;
+  birthday: string;
+  gender: "male" | "female";
+  photoUrl: string;
+  profile: ApiProfile | null;
+}
+
+export interface AuthResponse extends AuthTokens {
+  user: ApiUser;
+}
+
+/** Чекин в том виде, в котором его принимает сервер. */
+export interface CheckinPayload {
+  id: string;
+  beerName: string;
+  volumeMl: number;
+  abv: number;
+  rating: number;
+  glassType: GlassId;
+  beerType: BeerType;
+  tasteTags: TasteTag[];
+  timestamp: number;
+  scannedBarcode?: string;
+  deletedAt?: number | null;
+}
+
+export interface ApiCheckin extends CheckinPayload {
+  updatedAt: number;
+  deletedAt?: number | null;
+}
+
+export interface SyncResponse {
+  serverTime: number;
+  checkins: ApiCheckin[];
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+/**
+ * Адрес API. На вебе и в эмуляторе это localhost, на устройстве — хост
+ * dev-сервера с портом 8000. Продовый адрес задаётся через EXPO_PUBLIC_API_URL.
+ */
+function resolveApiUrl(): string {
+  const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    return `${window.location.protocol}//${window.location.hostname}:8000`;
+  }
+
+  // hostUri выглядит как "192.168.1.5:8081"
+  const host = Constants.expoConfig?.hostUri?.split(":")[0];
+  return host ? `http://${host}:8000` : "http://localhost:8000";
+}
+
+export const API_URL = resolveApiUrl();
+
+let tokens: AuthTokens | null = null;
+let refreshPromise: Promise<AuthTokens> | null = null;
+const listeners = new Set<(value: AuthTokens | null) => void>();
+
+function notifyTokens(): void {
+  listeners.forEach((listener) => listener(tokens));
+}
+
+export function getTokens(): AuthTokens | null {
+  return tokens;
+}
+
+export async function loadStoredTokens(): Promise<AuthTokens | null> {
+  if (tokens) return tokens;
+
+  try {
+    const raw = await AsyncStorage.getItem(TOKENS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthTokens;
+    if (!parsed.accessToken || !parsed.refreshToken) return null;
+    tokens = parsed;
+    notifyTokens();
+    return tokens;
+  } catch {
+    return null;
+  }
+}
+
+export async function setTokens(next: AuthTokens | null): Promise<void> {
+  tokens = next;
+  if (next) {
+    await AsyncStorage.setItem(TOKENS_KEY, JSON.stringify(next));
+  } else {
+    await AsyncStorage.removeItem(TOKENS_KEY);
+  }
+  notifyTokens();
+}
+
+export function clearTokens(): Promise<void> {
+  return setTokens(null);
+}
+
+async function rawRequest(
+  path: string,
+  init: RequestInit,
+  token?: string,
+): Promise<Response> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (init.body) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  return fetch(`${API_URL}${path}`, { ...init, headers });
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  let message = `Ошибка сервера (${response.status})`;
+
+  try {
+    const body = await response.json();
+    if (typeof body?.detail === "string") {
+      message = body.detail;
+    } else if (Array.isArray(body?.detail) && body.detail[0]?.msg) {
+      message = String(body.detail[0].msg);
+    }
+  } catch {
+    // Тело не JSON — оставляем общий текст
+  }
+
+  return new ApiError(response.status, message);
+}
+
+async function refreshTokens(): Promise<AuthTokens> {
+  if (!tokens) throw new ApiError(401, "Требуется вход через VK");
+  if (refreshPromise) return refreshPromise;
+
+  const current = tokens;
+  refreshPromise = (async () => {
+    const response = await rawRequest("/auth/refresh", {
+      method: "POST",
+      body: JSON.stringify({ refreshToken: current.refreshToken }),
+    });
+
+    if (!response.ok) {
+      await setTokens(null);
+      throw await toApiError(response);
+    }
+
+    const data = (await response.json()) as AuthResponse;
+    const next = {
+      accessToken: data.accessToken,
+      refreshToken: data.refreshToken,
+    };
+    await setTokens(next);
+    return next;
+  })().finally(() => {
+    refreshPromise = null;
+  });
+
+  return refreshPromise;
+}
+
+interface RequestOptions {
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  body?: unknown;
+  auth?: boolean;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const { method = "GET", body, auth = true } = options;
+
+  if (auth && !tokens) throw new ApiError(401, "Требуется вход через VK");
+
+  const init: RequestInit = {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  };
+
+  let response = await rawRequest(path, init, auth ? tokens?.accessToken : undefined);
+
+  // Access-токен мог истечь: обновляем один раз и повторяем запрос
+  if (response.status === 401 && auth && tokens) {
+    const refreshed = await refreshTokens();
+    response = await rawRequest(path, init, refreshed.accessToken);
+  }
+
+  if (!response.ok) throw await toApiError(response);
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+export function startVk(platform: "native" | "web") {
+  return apiRequest<{ authorizeUrl: string; redirectUrl: string }>(
+    "/auth/vk/start",
+    {
+      method: "POST",
+      body: { platform },
+      auth: false,
+    },
+  );
+}
+
+export async function exchangeTicket(ticket: string): Promise<AuthResponse> {
+  const response = await apiRequest<AuthResponse>("/auth/vk/ticket", {
+    method: "POST",
+    body: { ticket },
+    auth: false,
+  });
+
+  await setTokens({
+    accessToken: response.accessToken,
+    refreshToken: response.refreshToken,
+  });
+  return response;
+}
+
+export function fetchMe(): Promise<ApiUser> {
+  return apiRequest<ApiUser>("/me");
+}
+
+export function patchProfile(
+  patch: Partial<
+    Pick<ApiProfile, "weightKg" | "gender" | "preferredGlass" | "companionSkin">
+  >,
+): Promise<ApiProfile> {
+  return apiRequest<ApiProfile>("/me/profile", { method: "PATCH", body: patch });
+}
+
+export function syncRequest(
+  since: number,
+  checkins: CheckinPayload[],
+): Promise<SyncResponse> {
+  return apiRequest<SyncResponse>("/sync", {
+    method: "POST",
+    body: { since, checkins },
+  });
+}

@@ -1,0 +1,48 @@
+export interface AuthRedirect {
+  ticket: string | null;
+  error: string | null;
+}
+
+function decode(value: string): string {
+  try {
+    return decodeURIComponent(value.replace(/\+/g, " "));
+  } catch {
+    return value;
+  }
+}
+
+/**
+ * Разбирает адрес возврата после VK: и craftbuddy://auth/vk?ticket=…,
+ * и https://…/auth/callback?error=… приходят с обычной query-строкой.
+ */
+export function parseAuthRedirect(url: string): AuthRedirect {
+  const queryStart = url.indexOf("?");
+  const query =
+    queryStart === -1 ? "" : url.slice(queryStart + 1).split("#")[0];
+  const params = new Map<string, string>();
+
+  for (const pair of query.split("&")) {
+    if (!pair) continue;
+    const [key, ...rest] = pair.split("=");
+    params.set(decode(key), decode(rest.join("=")));
+  }
+
+  return {
+    ticket: params.get("ticket") ?? null,
+    error: params.get("error") ?? null,
+  };
+}
+
+const MESSAGES: Record<string, string> = {
+  age_restricted:
+    "Доступ разрешён только с 18 лет. Проверьте дату рождения в профиле VK.",
+  birthday_required:
+    "В профиле VK не указана дата рождения — без неё нельзя проверить возраст.",
+  vk_unavailable: "Не удалось связаться с VK. Попробуйте ещё раз через минуту.",
+  cancelled: "Вход отменён.",
+};
+
+export function authErrorMessage(code: string | null | undefined): string {
+  if (!code) return "Не удалось войти через VK. Попробуйте ещё раз.";
+  return MESSAGES[code] ?? "Не удалось войти через VK. Попробуйте ещё раз.";
+}

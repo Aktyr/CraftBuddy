@@ -1,0 +1,60 @@
+import { authErrorMessage, parseAuthRedirect } from "../authRedirect";
+
+describe("parseAuthRedirect", () => {
+  it("достаёт тикет из deep link", () => {
+    expect(parseAuthRedirect("craftbuddy://auth/vk?ticket=abc123")).toEqual({
+      ticket: "abc123",
+      error: null,
+    });
+  });
+
+  it("достаёт тикет из веб-адреса с baseUrl", () => {
+    const url =
+      "https://aktyr.github.io/CraftBuddy/auth/callback?ticket=xyz-1_2";
+    expect(parseAuthRedirect(url).ticket).toBe("xyz-1_2");
+  });
+
+  it("распознаёт ошибку возрастного гейта", () => {
+    expect(
+      parseAuthRedirect(
+        "craftbuddy://auth/vk?error=age_restricted",
+      ),
+    ).toEqual({ ticket: null, error: "age_restricted" });
+  });
+
+  it("декодирует percent-encoding и плюсы", () => {
+    const parsed = parseAuthRedirect(
+      "craftbuddy://auth/vk?ticket=a%2Bb%3D&error=vk%5Funavailable",
+    );
+    expect(parsed.ticket).toBe("a+b=");
+    expect(parsed.error).toBe("vk_unavailable");
+  });
+
+  it("не путается с фрагментом после #", () => {
+    expect(
+      parseAuthRedirect("craftbuddy://auth/vk?ticket=t1#section").ticket,
+    ).toBe("t1");
+  });
+
+  it("возвращает null-ы, если параметров нет", () => {
+    expect(parseAuthRedirect("craftbuddy://auth/vk")).toEqual({
+      ticket: null,
+      error: null,
+    });
+  });
+});
+
+describe("authErrorMessage", () => {
+  it("объясняет возрастной запрет", () => {
+    expect(authErrorMessage("age_restricted")).toContain("18 лет");
+  });
+
+  it("объясняет отсутствие даты рождения", () => {
+    expect(authErrorMessage("birthday_required")).toContain("дата рождения");
+  });
+
+  it("на неизвестный код даёт общий текст", () => {
+    const message = authErrorMessage("something_new");
+    expect(message).toBe("Не удалось войти через VK. Попробуйте ещё раз.");
+  });
+});
