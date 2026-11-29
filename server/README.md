@@ -36,7 +36,35 @@ pytest
 
 `MOCK_VK=true` поднимает полный путь авторизации без кабинета VK ID: `POST /auth/vk/start`
 возвращает ссылку, `GET /auth/vk/callback` сразу отдаёт тикет, дальше — обычный обмен.
-Возраст проверяется на сервере по дате рождения.
+Возраст проверяется на сервере по дате рождения из VK; при отказе клиент получает
+`error=age_restricted`, токены не выдаются.
+
+`state` и `code_verifier` генерирует сервер: PKCE-секрет не покидает сервер, а клиенту
+в `/auth/vk/start` достаточно передать платформу:
+
+```http
+POST /auth/vk/start
+{ "platform": "web" }
+
+200 OK
+{
+  "authorizeUrl": "https://id.vk.ru/authorize?...",
+  "redirectUrl": "http://localhost:8081/auth/callback"
+}
+```
+
+`redirectUrl` — тот адрес, куда сервер вернёт пользователя; клиент использует его же
+как `returnUrl` для `openAuthSessionAsync`, поэтому deep link всегда совпадает с
+настройкой сервера. Для веба это `APP_WEB_URL` (маршрут клиента `/auth/callback`),
+для нативных сборок — `APP_DEEP_LINK` (`craftbuddy://auth/vk`).
+
+Поток:
+
+1. Клиент открывает `authorizeUrl` (веб — переход, натив — `expo-web-browser`).
+2. VK возвращает код на `GET /auth/vk/callback`; сервер проверяет возраст и делает
+   302 на `redirectUrl` с одноразовым `ticket` (или с `error`).
+3. Клиент меняет тикет на JWT через `POST /auth/vk/ticket`. Тикет живёт 2 минуты
+   и удаляется при обмене, поэтому в истории браузера не остаётся рабочий токен.
 
 Для реального входа:
 
@@ -44,13 +72,19 @@ pytest
 2. Зарегистрировать `VK_REDIRECT_URI` (нужен публичный HTTPS; для локальной разработки
    подойдёт туннель вроде `cloudflared tunnel --url http://localhost:8000`).
 3. Заполнить `VK_CLIENT_ID`, `VK_REDIRECT_URI`, `JWT_SECRET` и выставить `MOCK_VK=false`.
+4. Указать в `APP_WEB_URL` адрес клиента с маршрутом `/auth/callback`, в
+   `APP_DEEP_LINK` — схему приложения. В Expo Go deep link выглядит как
+   `exp://<host>:8081/--/auth/vk`, в dev-сборке — `craftbuddy://auth/vk`.
+
+Клиент хранит JWT в AsyncStorage и обновляет access-токен через `/auth/refresh`
+при ответе 401. Выход удаляет токены локально: JWT stateless, серверная сессия не нужна.
 
 ## Эндпоинты
 
 | Метод | Путь | Назначение |
 |---|---|---|
 | GET | `/health` | Проверка живости |
-| POST | `/auth/vk/start` | URL авторизации + сохранение PKCE |
+| POST | `/auth/vk/start` | URL авторизации + `redirectUrl`; PKCE хранится на сервере |
 | GET | `/auth/vk/callback` | Обмен кода, проверка 18+, редирект с тикетом |
 | POST | `/auth/vk/ticket` | Одноразовый тикет → JWT |
 | POST | `/auth/refresh` | Обновление access-токена |

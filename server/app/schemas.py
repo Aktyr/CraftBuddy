@@ -87,13 +87,16 @@ class ReviewOut(ApiModel):
 
 
 class StartRequest(ApiModel):
-    state: str = Field(min_length=8, max_length=128)
-    code_verifier: str = Field(min_length=43, max_length=128)
+    # state и code_verifier генерирует сервер: клиенту они не нужны,
+    # а verifier не должен попадать в браузер
     platform: Literal["native", "web"] = "native"
 
 
 class StartResponse(ApiModel):
     authorize_url: str
+    # Куда сервер вернёт пользователя. Клиент берёт адрес отсюда, чтобы
+    # openAuthSessionAsync ждал ровно тот deep link, на который настроен сервер
+    redirect_url: str
 
 
 class TicketRequest(ApiModel):

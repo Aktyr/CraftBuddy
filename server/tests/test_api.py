@@ -1,4 +1,4 @@
-import secrets
+from urllib.parse import parse_qs, urlparse
 
 from app.config import settings
 from app.models import Beer, BeerReview, now_ms
@@ -8,16 +8,17 @@ def _auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def _login(client, platform: str = "web") -> dict:
-    state = secrets.token_urlsafe(16)
-    verifier = secrets.token_urlsafe(48)
+def _state_from(url: str) -> str:
+    return parse_qs(urlparse(url).query)["state"][0]
 
-    start = client.post(
-        "/auth/vk/start",
-        json={"state": state, "codeVerifier": verifier, "platform": platform},
-    )
+
+def _login(client, platform: str = "web") -> dict:
+    start = client.post("/auth/vk/start", json={"platform": platform})
     assert start.status_code == 200
-    assert start.json()["authorizeUrl"].startswith(settings.vk_authorize_url)
+    authorize_url = start.json()["authorizeUrl"]
+    # В MOCK_VK сервер сразу отправляет на свой callback, минуя VK
+    assert authorize_url.startswith(settings.vk_redirect_uri)
+    state = _state_from(authorize_url)
 
     callback = client.get(
         "/auth/vk/callback",
@@ -82,14 +83,28 @@ def test_me_requires_token(client):
     assert client.get("/me").status_code == 401
 
 
+def test_start_builds_vk_url_in_real_mode(client, monkeypatch):
+    monkeypatch.setattr(settings, "mock_vk", False)
+
+    start = client.post("/auth/vk/start", json={"platform": "web"})
+    assert start.status_code == 200
+
+    authorize_url = start.json()["authorizeUrl"]
+    assert authorize_url.startswith(settings.vk_authorize_url)
+
+    query = parse_qs(urlparse(authorize_url).query)
+    assert query["response_type"] == ["code"]
+    assert query["code_challenge_method"] == ["S256"]
+    assert len(query["code_challenge"][0]) >= 43
+    # Секрет PKCE остаётся на сервере
+    assert "code_verifier" not in query
+
+
 def test_age_restricted_user_is_rejected(client, monkeypatch):
     monkeypatch.setattr(settings, "mock_vk_birthday", "01.01.2015")
-    state = secrets.token_urlsafe(16)
 
-    client.post(
-        "/auth/vk/start",
-        json={"state": state, "codeVerifier": secrets.token_urlsafe(48)},
-    )
+    start = client.post("/auth/vk/start", json={"platform": "web"})
+    state = _state_from(start.json()["authorizeUrl"])
     callback = client.get(
         "/auth/vk/callback",
         params={"code": "mock", "state": state, "device_id": "d"},
@@ -146,11 +161,40 @@ def test_sync_pushes_and_pulls(client):
     body = pushed.json()
     assert {item["id"] for item in body["checkins"]} == {"a", "b"}
 
-    # Ничего не менялось — сервер не отдаёт записи повторно
+    # Повторная синхронизация не должна ничего терять; записи, изменённые
+    # в ту же миллисекунду, могут прийти ещё раз — merge идемпотентен
     repeated = client.post(
         "/sync", json={"since": body["serverTime"], "checkins": []}, headers=headers
     ).json()
-    assert repeated["checkins"] == []
+    assert {item["id"] for item in repeated["checkins"]} <= {"a", "b"}
+
+    # Новый чекин появляется в следующей выдаче
+    client.post("/checkins", json=_checkin_payload("c"), headers=headers)
+    after = client.post(
+        "/sync", json={"since": body["serverTime"], "checkins": []}, headers=headers
+    ).json()
+    assert "c" in {item["id"] for item in after["checkins"]}
+
+
+def test_sync_tombstone_is_pulled(client):
+    tokens = _login(client)
+    headers = _auth(tokens["accessToken"])
+
+    first = client.post(
+        "/sync", json={"since": 0, "checkins": [_checkin_payload("a")]}, headers=headers
+    ).json()
+
+    removed = client.post(
+        "/sync",
+        json={
+            "since": first["serverTime"],
+            "checkins": [{**_checkin_payload("a"), "deletedAt": now_ms()}],
+        },
+        headers=headers,
+    ).json()
+
+    tombstone = next(item for item in removed["checkins"] if item["id"] == "a")
+    assert tombstone["deletedAt"] is not None
 
 
 def test_profile_patch(client):

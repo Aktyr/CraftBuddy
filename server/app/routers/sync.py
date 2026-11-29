@@ -23,16 +23,20 @@ def sync(
     `since` — момент последней успешной синхронизации. Всё, что изменилось позже,
     включая tombstones, вернётся клиенту.
     """
+    # Курсор фиксируем до записи: всё, что изменено в этот же миллисекунд,
+    # клиент получит ещё раз (merge идемпотентен), но ничего не потеряется
+    sync_start = now_ms()
+
     for incoming in payload.checkins:
         upsert_checkin(db, user, incoming)
 
     rows = db.scalars(
         select(Checkin)
-        .where(Checkin.user_id == user.id, Checkin.updated_at > payload.since)
+        .where(Checkin.user_id == user.id, Checkin.updated_at >= payload.since)
         .order_by(Checkin.updated_at)
     ).all()
 
     return SyncResponse(
-        server_time=now_ms(),
+        server_time=sync_start,
         checkins=[checkin_to_out(checkin) for checkin in rows],
     )

@@ -48,10 +48,14 @@ def _authorize_url(state: str, challenge: str) -> str:
     return f"{settings.vk_authorize_url}?{query}"
 
 
+def _redirect_base(platform: str) -> str:
+    return settings.app_web_url if platform == "web" else settings.app_deep_link
+
+
 def _redirect(
     platform: str, *, ticket: str | None = None, error: str | None = None
 ) -> RedirectResponse:
-    base = settings.app_web_url if platform == "web" else settings.app_deep_link
+    base = _redirect_base(platform)
     params = {key: value for key, value in {"ticket": ticket, "error": error}.items() if value}
     url = f"{base}?{urlencode(params)}" if params else base
     return RedirectResponse(url, status_code=status.HTTP_302_FOUND)
@@ -88,22 +92,34 @@ def _tokens(db: Session, user: User) -> TokenResponse:
 
 @router.post("/vk/start", response_model=StartResponse)
 def start(payload: StartRequest, db: Session = Depends(get_db)) -> StartResponse:
-    """Запоминает code_verifier и отдаёт URL авторизации VK ID.
+    """Создаёт PKCE-сессию и отдаёт URL, куда отправить пользователя.
 
-    Секрет приложения не покидает сервер: обмен кода тоже делает сервер,
-    а challenge считается здесь, чтобы клиент не тащил криптографию.
+    state и code_verifier генерирует сервер: клиенту они не нужны, а verifier
+    не должен покидать сервер. В MOCK_VK ссылка ведёт сразу на callback,
+    поэтому демо проходит без кабинета VK ID и без внешних запросов.
     """
-    db.merge(
+    state = secrets.token_urlsafe(32)
+    code_verifier = secrets.token_urlsafe(64)
+    db.add(
         PkceSession(
-            state=payload.state,
-            code_verifier=payload.code_verifier,
+            state=state,
+            code_verifier=code_verifier,
             platform=payload.platform,
             created_at=now_ms(),
         )
     )
     db.commit()
+
+    if settings.mock_vk:
+        query = urlencode({"state": state, "code": "mock", "device_id": "mock-device"})
+        return StartResponse(
+            authorize_url=f"{settings.vk_redirect_uri}?{query}",
+            redirect_url=_redirect_base(payload.platform),
+        )
+
     return StartResponse(
-        authorize_url=_authorize_url(payload.state, _code_challenge(payload.code_verifier))
+        authorize_url=_authorize_url(state, _code_challenge(code_verifier)),
+        redirect_url=_redirect_base(payload.platform),
     )
 
 
