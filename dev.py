@@ -163,7 +163,7 @@ def warm_up_routes(port: int, attempts: int = 3) -> None:
     «Requiring unknown module». Повторный запрос уже отдаёт страницу, поэтому
     дёргаем маршруты входа заранее, без пользователя.
     """
-    for path in ("/", "/auth/callback"):
+    for path in ("/", "/auth/callback", "/reviews"):
         for _ in range(attempts):
             try:
                 with urllib.request.urlopen(
@@ -240,10 +240,15 @@ def listening_pids(port: int) -> list[int]:
     pids: list[int] = []
     for line in result.stdout.splitlines():
         parts = line.split()
-        if len(parts) < 5 or not parts[1].endswith(f":{port}"):
+        if len(parts) < 5 or parts[0].upper() != "TCP":
             continue
-        # Колонки netstat: протокол, локальный адрес, внешний адрес, состояние, pid.
-        # У закрытых соединений (TIME_WAIT) pid = 0 — их не трогаем.
+        # Слушающие сокеты — только LISTENING. TIME_WAIT, FIN_WAIT_2 и
+        # CLOSE_WAIT живут ещё минуты после остановки и принадлежат уже
+        # завершённым процессам: принимать их за занятый порт нельзя.
+        if parts[3].upper() != "LISTENING":
+            continue
+        if not parts[1].endswith(f":{port}"):
+            continue
         pid = parts[-1]
         if not pid.isdigit() or int(pid) <= 4 or int(pid) in pids:
             continue
