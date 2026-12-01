@@ -301,3 +301,32 @@ export function syncRequest(
     body: { since, checkins },
   });
 }
+
+/** Отзыв о пиве из ленты парсера. */
+export interface ApiReview {
+  id: string;
+  beerId: string | null;
+  /** Название сорта из каталога; у журнальных обзоров отсутствует */
+  beerName: string | null;
+  source: string;
+  author: string;
+  rating: number | null;
+  text: string;
+  publishedAt: number | null;
+  sourceUrl: string;
+}
+
+/**
+ * Лента отзывов. Сервер уже отдаёт её отсортированной: свежие сверху,
+ * обзоры без даты — в конце.
+ */
+export function fetchReviews(
+  options: { source?: string; limit?: number } = {},
+): Promise<ApiReview[]> {
+  const limit = options.limit ?? 100;
+  const query = [`limit=${limit}`];
+  if (options.source) {
+    query.push(`source=${encodeURIComponent(options.source)}`);
+  }
+  return apiRequest<ApiReview[]>(`/reviews?${query.join("&")}`);
+}
