@@ -106,3 +106,5 @@ def test_reviews_endpoint_returns_parsed_feed(client, session):
     assert len(body) == 8
     assert body[0]["source"] == "winestyle.ru"
     assert body[0]["beerId"]
+    # winestyle привязывает отзыв к товару — название должно дойти до клиента
+    assert body[0]["beerName"]

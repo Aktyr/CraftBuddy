@@ -78,6 +78,8 @@ class BeerOut(ApiModel):
 class ReviewOut(ApiModel):
     id: str
     beer_id: str | None
+    # Название сорта из каталога: у журнальных обзоров его нет
+    beer_name: str | None = None
     source: str
     author: str
     rating: float | None

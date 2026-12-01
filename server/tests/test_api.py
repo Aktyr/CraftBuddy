@@ -260,6 +260,12 @@ def test_reviews_feed(client, session):
 
     reviews = client.get("/reviews").json()
     assert [item["id"] for item in reviews] == ["review-1"]
+    # Название сорта приходит из каталога, чтобы клиент показал его без доп. запроса
+    assert reviews[0]["beerName"] == "Hazy IPA"
+
+    # Фильтр по источнику нужен экрану отзывов: у каждого сайта свой формат
+    assert client.get("/reviews", params={"source": "pivo.by"}).json()
+    assert client.get("/reviews", params={"source": "winestyle.ru"}).json() == []
 
 
 def test_start_returns_to_expo_go_address(client):
