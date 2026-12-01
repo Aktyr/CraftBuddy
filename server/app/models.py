@@ -124,6 +124,8 @@ class PkceSession(Base):
     state: Mapped[str] = mapped_column(String(128), primary_key=True)
     code_verifier: Mapped[str] = mapped_column(String(128))
     platform: Mapped[str] = mapped_column(String(20), default="native")
+    # Адрес возврата, который клиент прислал при старте (уже проверенный)
+    return_url: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
 
 

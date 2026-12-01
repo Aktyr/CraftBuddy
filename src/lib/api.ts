@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
+import * as Linking from "expo-linking";
 import { Platform } from "react-native";
 import { BeerType, GlassId, TasteTag } from "../types";
 
@@ -221,12 +222,45 @@ export async function apiRequest<T>(
   return (await response.json()) as T;
 }
 
-export function startVk(platform: "native" | "web") {
+/**
+ * Базовый путь приложения на вебе.
+ *
+ * `experiments.baseUrl` нужен статической сборке (GitHub Pages кладёт её в
+ * подкаталог), но dev-сервер отдаёт те же маршруты с корня. Поэтому baseUrl
+ * применяется только если текущий адрес действительно начинается с него.
+ */
+function webBasePath(): string {
+  const configured = Constants.expoConfig?.experiments?.baseUrl ?? "/";
+  const base = `/${configured.replace(/^\/+|\/+$/g, "")}`;
+  if (base === "/" || typeof window === "undefined") return "/";
+
+  const current = window.location.pathname;
+  return current === base || current.startsWith(`${base}/`) ? base : "/";
+}
+
+/**
+ * Адрес, на который сервер вернёт пользователя после VK.
+ *
+ * В вебе это текущий origin плюс baseUrl сборки: при выкладке на GitHub Pages
+ * приложение живёт в подкаталоге. В нативной среде адрес строит expo-linking —
+ * в Expo Go это `exp://<host>:<port>/--/auth/vk`, в dev-сборке —
+ * `craftbuddy://auth/vk`. Сервер принимает только адреса из белого списка.
+ */
+export function authReturnUrl(platform: "native" | "web"): string | undefined {
+  if (platform === "web") {
+    if (typeof window === "undefined") return undefined;
+    return new URL(`${webBasePath()}auth/callback`, window.location.origin).toString();
+  }
+
+  return Linking.createURL("auth/vk");
+}
+
+export function startVk(platform: "native" | "web", returnUrl?: string) {
   return apiRequest<{ authorizeUrl: string; redirectUrl: string }>(
     "/auth/vk/start",
     {
       method: "POST",
-      body: { platform },
+      body: { platform, returnUrl },
       auth: false,
     },
   );

@@ -15,6 +15,7 @@ from ..age import is_adult, parse_birthday
 from ..config import settings
 from ..db import get_db
 from ..models import AuthTicket, PkceSession, Profile, User, now_ms
+from ..redirects import ReturnUrlError, resolve_return_url
 from ..schemas import (
     RefreshRequest,
     StartRequest,
@@ -53,9 +54,8 @@ def _redirect_base(platform: str) -> str:
 
 
 def _redirect(
-    platform: str, *, ticket: str | None = None, error: str | None = None
+    base: str, *, ticket: str | None = None, error: str | None = None
 ) -> RedirectResponse:
-    base = _redirect_base(platform)
     params = {key: value for key, value in {"ticket": ticket, "error": error}.items() if value}
     url = f"{base}?{urlencode(params)}" if params else base
     return RedirectResponse(url, status_code=status.HTTP_302_FOUND)
@@ -98,6 +98,11 @@ def start(payload: StartRequest, db: Session = Depends(get_db)) -> StartResponse
     не должен покидать сервер. В MOCK_VK ссылка ведёт сразу на callback,
     поэтому демо проходит без кабинета VK ID и без внешних запросов.
     """
+    try:
+        return_url = resolve_return_url(payload.return_url, payload.platform)
+    except ReturnUrlError as error:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error))
+
     state = secrets.token_urlsafe(32)
     code_verifier = secrets.token_urlsafe(64)
     db.add(
@@ -105,21 +110,24 @@ def start(payload: StartRequest, db: Session = Depends(get_db)) -> StartResponse
             state=state,
             code_verifier=code_verifier,
             platform=payload.platform,
+            return_url=return_url,
             created_at=now_ms(),
         )
     )
     db.commit()
 
+    redirect_url = return_url or _redirect_base(payload.platform)
+
     if settings.mock_vk:
         query = urlencode({"state": state, "code": "mock", "device_id": "mock-device"})
         return StartResponse(
             authorize_url=f"{settings.vk_redirect_uri}?{query}",
-            redirect_url=_redirect_base(payload.platform),
+            redirect_url=redirect_url,
         )
 
     return StartResponse(
         authorize_url=_authorize_url(state, _code_challenge(code_verifier)),
-        redirect_url=_redirect_base(payload.platform),
+        redirect_url=redirect_url,
     )
 
 
@@ -139,10 +147,14 @@ async def callback(
     db.delete(session)
     db.commit()
 
+    # Адрес возврата выбирается здесь: у сессии он свой (Expo Go / другой порт),
+    # иначе — из настроек
+    base = session.return_url or _redirect_base(session.platform)
+
     if error:
-        return _redirect(session.platform, error=error)
+        return _redirect(base, error=error)
     if not code:
-        return _redirect(session.platform, error="cancelled")
+        return _redirect(base, error="cancelled")
 
     try:
         if settings.mock_vk:
@@ -151,13 +163,13 @@ async def callback(
             access_token = await vk.exchange_code(code, session.code_verifier, device_id)
             vk_user = await vk.fetch_user(access_token, device_id)
     except vk.VkError:
-        return _redirect(session.platform, error="vk_unavailable")
+        return _redirect(base, error="vk_unavailable")
 
     birthday = parse_birthday(vk_user.birthday)
     if birthday is None:
-        return _redirect(session.platform, error="birthday_required")
+        return _redirect(base, error="birthday_required")
     if not is_adult(birthday, date.today()):
-        return _redirect(session.platform, error="age_restricted")
+        return _redirect(base, error="age_restricted")
 
     user = _upsert_user(db, vk_user)
     ticket = AuthTicket(
@@ -169,7 +181,7 @@ async def callback(
     db.add(ticket)
     db.commit()
 
-    return _redirect(session.platform, ticket=ticket.ticket)
+    return _redirect(base, ticket=ticket.ticket)
 
 
 @router.post("/vk/ticket", response_model=TokenResponse)

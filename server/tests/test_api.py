@@ -1,7 +1,10 @@
 from urllib.parse import parse_qs, urlparse
 
+import pytest
+
 from app.config import settings
 from app.models import Beer, BeerReview, now_ms
+from app.redirects import ReturnUrlError, resolve_return_url
 
 
 def _auth(token: str) -> dict[str, str]:
@@ -257,3 +260,111 @@ def test_reviews_feed(client, session):
 
     reviews = client.get("/reviews").json()
     assert [item["id"] for item in reviews] == ["review-1"]
+
+
+def test_start_returns_to_expo_go_address(client):
+    """Expo Go выбирает хост и порт в момент запуска — адрес присылает клиент."""
+    return_url = "exp://192.168.1.50:8081/--/auth/vk"
+
+    start = client.post(
+        "/auth/vk/start", json={"platform": "native", "returnUrl": return_url}
+    )
+    assert start.status_code == 200
+    assert start.json()["redirectUrl"] == return_url
+
+    state = _state_from(start.json()["authorizeUrl"])
+    callback = client.get(
+        "/auth/vk/callback",
+        params={"code": "mock", "state": state, "device_id": "d"},
+        follow_redirects=False,
+    )
+    assert callback.headers["location"].startswith(return_url + "?ticket=")
+
+
+def test_start_returns_to_custom_web_port(client):
+    return_url = "http://localhost:8099/auth/callback"
+
+    start = client.post("/auth/vk/start", json={"platform": "web", "returnUrl": return_url})
+    assert start.status_code == 200
+    assert start.json()["redirectUrl"] == return_url
+
+
+def test_start_without_return_url_uses_settings(client):
+    start = client.post("/auth/vk/start", json={"platform": "web"})
+
+    assert start.json()["redirectUrl"] == settings.app_web_url
+
+
+@pytest.mark.parametrize(
+    "return_url",
+    [
+        "craftbuddy://auth/vk",
+        "exp://10.0.0.2:8081/--/auth/vk",
+        "exps://10.0.0.2:8081/--/auth/vk",
+    ],
+)
+def test_native_return_url_is_allowed(return_url):
+    assert resolve_return_url(return_url, "native") == return_url
+
+
+@pytest.mark.parametrize(
+    "return_url",
+    [
+        "http://localhost:8081/auth/callback",
+        "http://127.0.0.1:19006/auth/callback",
+        "https://aktyr.github.io/CraftBuddy/auth/callback",
+    ],
+)
+def test_web_return_url_is_allowed(return_url):
+    assert resolve_return_url(return_url, "web") == return_url
+
+
+@pytest.mark.parametrize(
+    ("return_url", "platform"),
+    [
+        # чужой адрес в вебе — открытый редирект
+        ("https://evil.example/auth/callback", "web"),
+        ("http://localhost:8081/login", "web"),
+        # сервер сам дописывает ?ticket=, чужие параметры несовместимы
+        ("http://localhost:8081/auth/callback?next=evil", "web"),
+        ("craftbuddy://auth/vk?x=1", "native"),
+        # нативные схемы в вебе и наоборот
+        ("https://evil.example/auth/vk", "native"),
+        ("craftbuddy://other/vk", "native"),
+        ("craftbuddy://auth/login", "native"),
+        ("exp://10.0.0.2:8081/auth/vk", "native"),
+        ("http://10.0.0.2:8081/auth/callback", "web"),
+    ],
+)
+def test_untrusted_return_url_is_rejected(return_url, platform):
+    with pytest.raises(ReturnUrlError):
+        resolve_return_url(return_url, platform)
+
+
+def test_untrusted_return_url_is_rejected_by_api(client):
+    response = client.post(
+        "/auth/vk/start",
+        json={"platform": "web", "returnUrl": "https://evil.example/auth/callback"},
+    )
+
+    assert response.status_code == 400
+
+
+def test_upgrade_schema_adds_missing_column(tmp_path, monkeypatch):
+    """Старая база не должна требовать удаления после появления новой колонки."""
+    from sqlalchemy import create_engine, inspect, text
+
+    from app import db as db_module
+
+    old = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    with old.begin() as connection:
+        connection.execute(text("CREATE TABLE pkce_sessions (state VARCHAR(128) PRIMARY KEY)"))
+
+    monkeypatch.setattr(db_module, "engine", old)
+    db_module._upgrade_schema()
+
+    columns = {column["name"] for column in inspect(old).get_columns("pkce_sessions")}
+    assert "return_url" in columns
+
+    # Повторный запуск на уже обновлённой базе ничего не ломает
+    db_module._upgrade_schema()

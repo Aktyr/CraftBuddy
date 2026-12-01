@@ -1,7 +1,7 @@
 from collections.abc import Iterator
 from pathlib import Path
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import settings
@@ -37,7 +37,35 @@ def get_db() -> Iterator[Session]:
 
 
 def create_all() -> None:
-    """Создаёт схему. Для курсового проекта миграции не нужны, но точка расширения есть."""
+    """Создаёт схему и доводит до неё уже существующую базу.
+
+    ``create_all`` не меняет готовые таблицы, а полноценные миграции для
+    курсового проекта избыточны. Поэтому новые колонки добавляются точечным
+    ``ALTER TABLE``: этого хватает, чтобы старый ``craftbuddy.db`` не пришлось
+    удалять при обновлении кода.
+    """
     from . import models  # noqa: F401  (регистрация таблиц в metadata)
 
     Base.metadata.create_all(engine)
+    _upgrade_schema()
+
+
+# Таблица → новые колонки. Только константы, никакого пользовательского ввода.
+_ADDED_COLUMNS: dict[str, dict[str, str]] = {
+    "pkce_sessions": {"return_url": "VARCHAR(500)"},
+}
+
+
+def _upgrade_schema() -> None:
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+
+    for table, columns in _ADDED_COLUMNS.items():
+        if table not in tables:
+            continue
+        existing = {column["name"] for column in inspector.get_columns(table)}
+        for name, ddl in columns.items():
+            if name in existing:
+                continue
+            with engine.begin() as connection:
+                connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))

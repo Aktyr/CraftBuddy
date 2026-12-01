@@ -27,11 +27,22 @@ class Settings(BaseSettings):
 
     app_deep_link: str = "craftbuddy://auth/vk"
     app_web_url: str = "http://localhost:8081/auth/callback"
+    # Внешние origin'ы, куда разрешено вернуть пользователя (через запятую).
+    # localhost и 127.0.0.1 разрешены всегда и здесь не нужны.
+    app_allowed_web_origins: str = "https://aktyr.github.io"
     cors_origins: str = "*"
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def allowed_web_origin_list(self) -> list[str]:
+        return [
+            origin.strip()
+            for origin in self.app_allowed_web_origins.split(",")
+            if origin.strip()
+        ]
 
     @property
     def data_dir(self) -> Path:

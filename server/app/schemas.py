@@ -90,6 +90,10 @@ class StartRequest(ApiModel):
     # state и code_verifier генерирует сервер: клиенту они не нужны,
     # а verifier не должен попадать в браузер
     platform: Literal["native", "web"] = "native"
+    # Адрес, куда вернуть пользователя после VK. Клиент знает его точнее
+    # сервера (в Expo Go хост и порт динамические), но сервер проверяет его
+    # по белому списку и без него берёт значение из настроек.
+    return_url: str | None = Field(default=None, max_length=500)
 
 
 class StartResponse(ApiModel):

@@ -5,6 +5,7 @@ import { create } from "zustand";
 import {
   ApiError,
   ApiUser,
+  authReturnUrl,
   clearTokens,
   exchangeTicket,
   fetchMe,
@@ -94,7 +95,12 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
     try {
       const platform = Platform.OS === "web" ? "web" : "native";
-      const { authorizeUrl, redirectUrl } = await startVk(platform);
+      // Клиент знает свой реальный адрес (порт Expo, LAN-хост в Expo Go),
+      // поэтому сервер возвращает ровно туда, где открыто приложение
+      const { authorizeUrl, redirectUrl } = await startVk(
+        platform,
+        authReturnUrl(platform),
+      );
 
       if (Platform.OS === "web") {
         // Полный переход на сервер: он вернёт нас на /auth/callback?ticket=…
