@@ -318,15 +318,46 @@ export interface ApiReview {
 
 /**
  * Лента отзывов. Сервер уже отдаёт её отсортированной: свежие сверху,
- * обзоры без даты — в конце.
+ * обзоры без даты — в конце. `offset` нужен для кнопки «Показать ещё».
  */
 export function fetchReviews(
-  options: { source?: string; limit?: number } = {},
+  options: {
+    source?: string;
+    beerId?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
 ): Promise<ApiReview[]> {
-  const limit = options.limit ?? 100;
-  const query = [`limit=${limit}`];
-  if (options.source) {
-    query.push(`source=${encodeURIComponent(options.source)}`);
-  }
+  const query = [`limit=${options.limit ?? 50}`];
+  if (options.offset) query.push(`offset=${options.offset}`);
+  if (options.source) query.push(`source=${encodeURIComponent(options.source)}`);
+  // Серверные query-параметры остаются snake_case, camelCase только в теле
+  if (options.beerId) query.push(`beer_id=${encodeURIComponent(options.beerId)}`);
+  if (options.q) query.push(`q=${encodeURIComponent(options.q)}`);
   return apiRequest<ApiReview[]>(`/reviews?${query.join("&")}`);
+}
+
+/** Сколько отзывов всего и по источникам. */
+export interface ApiReviewStats {
+  total: number;
+  bySource: Record<string, number>;
+}
+
+export function fetchReviewStats(): Promise<ApiReviewStats> {
+  return apiRequest<ApiReviewStats>("/reviews/stats");
+}
+
+/** Отзывы, сгруппированные по сорту из каталога. */
+export interface ApiBeerReviews {
+  beerId: string;
+  beerName: string;
+  reviewCount: number;
+  avgRating: number | null;
+  lastPublishedAt: number | null;
+}
+
+export function fetchReviewGroups(q?: string): Promise<ApiBeerReviews[]> {
+  const query = q ? `?q=${encodeURIComponent(q)}` : "";
+  return apiRequest<ApiBeerReviews[]>(`/reviews/beers${query}`);
 }

@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -8,12 +8,26 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
-import { ApiReview, fetchReviews } from "../../lib/api";
+import {
+  ApiBeerReviews,
+  ApiReview,
+  ApiReviewStats,
+  fetchReviewGroups,
+  fetchReviewStats,
+  fetchReviews,
+} from "../../lib/api";
 import { colors } from "../../lib/theme";
+
+type ViewMode = "list" | "beers";
+
+/** Сколько отзывов запрашиваем за раз и как часто применяем поиск. */
+const PAGE_SIZE = 50;
+const SEARCH_DEBOUNCE = 350;
 
 /**
  * Фильтр по источнику: у сайтов разный формат обзоров, и смешивать их
@@ -32,8 +46,26 @@ const SOURCE_LABELS: Record<string, string> = {
 
 const PREVIEW_LENGTH = 220;
 
+/** Русское склонение: 1 отзыв, 2 отзыва, 5 отзывов. */
+function pluralReviews(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  let word = "отзывов";
+  if (mod10 === 1 && mod100 !== 11) word = "отзыв";
+  else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    word = "отзыва";
+  }
+  return `${count} ${word}`;
+}
+
 function sourceLabel(source: string): string {
   return SOURCE_LABELS[source] ?? source;
+}
+
+/** Первая буква названия для аватара: кавычки и пробелы пропускаем. */
+function beerInitial(name: string): string {
+  const match = name.match(/[0-9A-Za-zА-Яа-яЁё]/);
+  return match ? match[0].toUpperCase() : "🍺";
 }
 
 /**
@@ -54,7 +86,7 @@ function splitReview(review: ApiReview): { title: string; body: string } {
   return { title: first || "Обзор", body: "" };
 }
 
-/** Дата отзыва без времени: у winestyle в разметке только день. */
+/** Дата отзыва без времени: в разметке источника только день. */
 function reviewDate(timestamp: number | null): string | null {
   if (!timestamp) return null;
   return new Date(timestamp).toLocaleDateString("ru-RU", {
@@ -66,12 +98,58 @@ function reviewDate(timestamp: number | null): string | null {
 
 export default function ReviewsScreen() {
   const insets = useSafeAreaInsets();
+  const [view, setView] = useState<ViewMode>("list");
   const [source, setSource] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const searchInputRef = useRef<React.ElementRef<typeof TextInput>>(null);
+
+  const [stats, setStats] = useState<ApiReviewStats | null>(null);
   const [reviews, setReviews] = useState<ApiReview[]>([]);
+  const [groups, setGroups] = useState<ApiBeerReviews[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Развёрнутые тексты отзывов и раскрытые группы по сортам
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [openBeer, setOpenBeer] = useState<string | null>(null);
+  const [beerReviews, setBeerReviews] = useState<
+    Record<string, ApiReview[]>
+  >({});
+  const [expandingBeer, setExpandingBeer] = useState<string | null>(null);
+
+  // Поиск по серверу: не дёргаем API на каждую букву
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedQuery(query.trim()),
+      SEARCH_DEBOUNCE,
+    );
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const loadList = useCallback(
+    async (offset: number) => {
+      const data = await fetchReviews({
+        source: source ?? undefined,
+        q: debouncedQuery || undefined,
+        limit: PAGE_SIZE,
+        offset,
+      });
+      setReviews((current) => (offset === 0 ? data : [...current, ...data]));
+      setHasMore(data.length === PAGE_SIZE);
+      setMoreError(null);
+    },
+    [source, debouncedQuery],
+  );
+
+  const loadGroups = useCallback(async () => {
+    setGroups(await fetchReviewGroups(debouncedQuery || undefined));
+  }, [debouncedQuery]);
 
   const load = useCallback(
     async (mode: "initial" | "refresh" = "initial") => {
@@ -82,11 +160,11 @@ export default function ReviewsScreen() {
       }
 
       try {
-        const data = await fetchReviews({
-          source: source ?? undefined,
-          limit: 100,
-        });
-        setReviews(data);
+        if (view === "beers") {
+          await loadGroups();
+        } else {
+          await loadList(0);
+        }
         setError(null);
       } catch (failure) {
         setError(
@@ -99,21 +177,70 @@ export default function ReviewsScreen() {
         setRefreshing(false);
       }
     },
-    [source],
+    [view, loadGroups, loadList],
   );
 
-  // load зависит от фильтра, поэтому при его смене лента перезапрашивается
+  const loadStats = useCallback(async () => {
+    try {
+      setStats(await fetchReviewStats());
+    } catch {
+      // Сводка не критична: без неё лента всё равно работает
+    }
+  }, []);
+
+  // load зависит от режима, фильтра и поиска — экран перезапрашивает ленту
   useFocusEffect(
     useCallback(() => {
       void load();
     }, [load]),
   );
+  useFocusEffect(
+    useCallback(() => {
+      void loadStats();
+    }, [loadStats]),
+  );
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      await loadList(reviews.length);
+    } catch (failure) {
+      setMoreError(
+        failure instanceof Error ? failure.message : "Не удалось догрузить",
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, hasMore, loadList, reviews.length]);
 
   const toggleExpanded = useCallback((id: string) => {
     setExpanded((current) => ({ ...current, [id]: !current[id] }));
   }, []);
 
-  const renderItem = useCallback(
+  const toggleBeer = useCallback(
+    async (beerId: string) => {
+      if (openBeer === beerId) {
+        setOpenBeer(null);
+        return;
+      }
+      setOpenBeer(beerId);
+      if (beerReviews[beerId]) return;
+
+      setExpandingBeer(beerId);
+      try {
+        const data = await fetchReviews({ beerId, limit: 200 });
+        setBeerReviews((current) => ({ ...current, [beerId]: data }));
+      } catch {
+        setBeerReviews((current) => ({ ...current, [beerId]: [] }));
+      } finally {
+        setExpandingBeer(null);
+      }
+    },
+    [openBeer, beerReviews],
+  );
+
+  const renderReview = useCallback(
     ({ item }: { item: ApiReview }) => {
       const { title, body } = splitReview(item);
       const date = reviewDate(item.publishedAt);
@@ -179,36 +306,207 @@ export default function ReviewsScreen() {
     [expanded, toggleExpanded],
   );
 
-  const showSpinner = loading && reviews.length === 0;
-  const showError = error !== null && reviews.length === 0;
+  const renderGroup = useCallback(
+    ({ item }: { item: ApiBeerReviews }) => {
+      const isOpen = openBeer === item.beerId;
+      const itemReviews = beerReviews[item.beerId];
+      const lastSeen = reviewDate(item.lastPublishedAt);
+
+      return (
+        <View style={styles.groupCard}>
+          <Pressable
+            style={styles.groupHeader}
+            onPress={() => {
+              void toggleBeer(item.beerId);
+            }}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: isOpen }}
+            accessibilityLabel={`${item.beerName}, ${pluralReviews(
+              item.reviewCount,
+            )}, средняя оценка ${item.avgRating?.toFixed(1) ?? "нет"}`}
+          >
+            <View style={styles.groupCachet}>
+              <Text style={styles.groupCachetText}>
+                {beerInitial(item.beerName)}
+              </Text>
+            </View>
+            <View style={styles.heading}>
+              <Text style={styles.title} numberOfLines={2}>
+                {item.beerName}
+              </Text>
+              <Text style={styles.meta}>
+                {pluralReviews(item.reviewCount)}
+                {lastSeen ? ` · последний ${lastSeen}` : ""}
+              </Text>
+            </View>
+            {item.avgRating !== null && (
+              <View
+                style={styles.ratingBadge}
+                accessibilityLabel={`Средняя оценка ${item.avgRating.toFixed(
+                  1,
+                )} из 5`}
+              >
+                <Text style={styles.ratingText}>
+                  {item.avgRating.toFixed(1)} ★
+                </Text>
+              </View>
+            )}
+            <Text style={styles.chevron}>{isOpen ? "▲" : "▼"}</Text>
+          </Pressable>
+
+          {isOpen &&
+            (expandingBeer === item.beerId ? (
+              <ActivityIndicator
+                style={styles.groupLoader}
+                color={colors.primary}
+              />
+            ) : itemReviews && itemReviews.length > 0 ? (
+              <View style={styles.groupReviews}>
+                {itemReviews.map((review) => (
+                  <View key={review.id} style={styles.nestedReview}>
+                    <Text style={styles.nestedMeta}>
+                      {review.author}
+                      {review.rating !== null
+                        ? ` · ${review.rating.toFixed(1)} ★`
+                        : ""}
+                      {reviewDate(review.publishedAt)
+                        ? ` · ${reviewDate(review.publishedAt)}`
+                        : ""}
+                    </Text>
+                    <Text style={styles.nestedText} numberOfLines={4}>
+                      {review.text}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <Text style={styles.groupEmpty}>Отзывы не загрузились</Text>
+            ))}
+        </View>
+      );
+    },
+    [openBeer, beerReviews, expandingBeer, toggleBeer],
+  );
+
+  const isBeerView = view === "beers";
+  const shownCount = isBeerView ? groups.length : reviews.length;
+  const showSpinner = loading && shownCount === 0;
+  const showError = error !== null && shownCount === 0;
+
+  const statsLine = stats
+    ? `Всего в базе: ${pluralReviews(stats.total)}`
+    : null;
 
   return (
     <View style={styles.container}>
-      <AppHeader title="Отзывы" />
+      <AppHeader
+        title="Отзывы"
+        rightActions={[
+          {
+            key: "search",
+            icon: searchOpen ? "close" : "search",
+            onPress: () => {
+              if (searchOpen) {
+                setSearchOpen(false);
+                setQuery("");
+              } else {
+                setSearchOpen(true);
+                setTimeout(() => searchInputRef.current?.focus(), 100);
+              }
+            },
+            label: searchOpen ? "Закрыть поиск" : "Поиск",
+          },
+        ]}
+      />
 
-      <View
-        style={styles.filters}
-        accessibilityRole="radiogroup"
-        accessibilityLabel="Источник отзывов"
-      >
-        {SOURCES.map((option) => {
-          const active = source === option.key;
+      <View style={styles.filters}>
+        {(
+          [
+            { key: "list", label: "Список" },
+            { key: "beers", label: "По пиву" },
+          ] as { key: ViewMode; label: string }[]
+        ).map((option) => {
+          const active = view === option.key;
           return (
             <Pressable
-              key={option.label}
+              key={option.key}
               style={[styles.chip, active && styles.chipActive]}
-              onPress={() => setSource(option.key)}
+              onPress={() => setView(option.key)}
               accessibilityRole="radio"
               accessibilityLabel={option.label}
               accessibilityState={{ selected: active }}
             >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>
+              <Text
+                style={[styles.chipText, active && styles.chipTextActive]}
+              >
                 {option.label}
               </Text>
             </Pressable>
           );
         })}
       </View>
+
+      {!isBeerView && (
+        <View
+          style={styles.filters}
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Источник отзывов"
+        >
+          {SOURCES.map((option) => {
+            const active = source === option.key;
+            const count =
+              option.key === null
+                ? stats?.total
+                : stats?.bySource[option.key];
+            return (
+              <Pressable
+                key={option.label}
+                style={[styles.chip, active && styles.chipActive]}
+                onPress={() => setSource(option.key)}
+                accessibilityRole="radio"
+                accessibilityLabel={option.label}
+                accessibilityState={{ selected: active }}
+              >
+                <Text
+                  style={[styles.chipText, active && styles.chipTextActive]}
+                >
+                  {option.label}
+                  {count !== undefined ? ` · ${count}` : ""}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+
+      {searchOpen && (
+        <View style={styles.searchBar}>
+          <TextInput
+            ref={searchInputRef}
+            style={styles.searchInput}
+            value={query}
+            onChangeText={setQuery}
+            placeholder={
+              isBeerView ? "Название сорта" : "Пиво, автор или текст"
+            }
+            placeholderTextColor={colors.textLight}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+          />
+        </View>
+      )}
+
+      {statsLine && (
+        <Text style={styles.stats}>
+          {statsLine}
+          {!isBeerView && reviews.length > 0
+            ? ` · показано ${reviews.length}`
+            : ""}
+          {isBeerView && groups.length > 0
+            ? ` · сортов: ${groups.length}`
+            : ""}
+        </Text>
+      )}
 
       {showSpinner ? (
         <View style={styles.centered}>
@@ -231,11 +529,11 @@ export default function ReviewsScreen() {
             <Text style={styles.retryText}>Повторить</Text>
           </Pressable>
         </View>
-      ) : (
+      ) : isBeerView ? (
         <FlatList
-          data={reviews}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItem}
+          data={groups}
+          keyExtractor={(item) => item.beerId}
+          renderItem={renderGroup}
           contentContainerStyle={[
             styles.list,
             { paddingBottom: insets.bottom + 24 },
@@ -251,19 +549,83 @@ export default function ReviewsScreen() {
             />
           }
           ListHeaderComponent={
-            reviews.length > 0 ? (
-              <Text style={styles.subtitle}>
-                Отзывов в ленте: {reviews.length}
+            groups.length > 0 ? (
+              <Text style={styles.note}>
+                Группировка по сорту из каталога; средняя оценка считается по
+                всем отзывам сорта.
               </Text>
             ) : undefined
           }
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Text style={styles.emptyEmoji}>🍻</Text>
+              <Text style={styles.emptyEmoji}>🍺</Text>
               <Text style={styles.emptyText}>
-                Пока нет отзывов — загляните позже или обновите ленту.
+                {debouncedQuery
+                  ? `Ничего не найдено по запросу «${debouncedQuery}»`
+                  : "Пока нет отзывов, привязанных к конкретному сорту."}
               </Text>
             </View>
+          }
+        />
+      ) : (
+        <FlatList
+          data={reviews}
+          keyExtractor={(item) => item.id}
+          renderItem={renderReview}
+          contentContainerStyle={[
+            styles.list,
+            { paddingBottom: insets.bottom + 24 },
+          ]}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                void load("refresh");
+              }}
+              tintColor={colors.primary}
+            />
+          }
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Text style={styles.emptyEmoji}>🍻</Text>
+              <Text style={styles.emptyText}>
+                {debouncedQuery
+                  ? `Ничего не найдено по запросу «${debouncedQuery}»`
+                  : "Пока нет отзывов — загляните позже или обновите ленту."}
+              </Text>
+            </View>
+          }
+          ListFooterComponent={
+            reviews.length > 0 ? (
+              <View style={styles.footer}>
+                {moreError && (
+                  <Text style={styles.footerError}>{moreError}</Text>
+                )}
+                {hasMore ? (
+                  <Pressable
+                    style={styles.moreButton}
+                    onPress={() => {
+                      void loadMore();
+                    }}
+                    disabled={loadingMore}
+                    accessibilityRole="button"
+                    accessibilityLabel="Показать ещё отзывы"
+                    accessibilityState={{ disabled: loadingMore }}
+                  >
+                    {loadingMore ? (
+                      <ActivityIndicator color={colors.textPrimary} />
+                    ) : (
+                      <Text style={styles.moreButtonText}>Показать ещё</Text>
+                    )}
+                  </Pressable>
+                ) : (
+                  <Text style={styles.footerNote}>
+                    Это все отзывы по выбранному фильтру
+                  </Text>
+                )}
+              </View>
+            ) : undefined
           }
         />
       )}
@@ -278,7 +640,7 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 8,
     paddingHorizontal: 24,
-    paddingTop: 16,
+    paddingTop: 12,
   },
   chip: {
     paddingHorizontal: 14,
@@ -294,8 +656,36 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 13, color: colors.textMuted },
   chipTextActive: { color: colors.textPrimary, fontWeight: "700" },
-  list: { paddingHorizontal: 24, paddingTop: 16 },
-  subtitle: { fontSize: 14, color: colors.textSecondary, marginBottom: 12 },
+  searchBar: {
+    marginTop: 12,
+    marginHorizontal: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    paddingBottom: 12,
+  },
+  searchInput: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: colors.textPrimary,
+  },
+  stats: {
+    fontSize: 13,
+    color: colors.textMuted,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+  },
+  list: { paddingHorizontal: 24, paddingTop: 12 },
+  note: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginBottom: 12,
+    lineHeight: 19,
+  },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 12,
@@ -333,6 +723,62 @@ const styles = StyleSheet.create({
     color: colors.infoText,
     marginTop: 10,
   },
+  groupCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.borderWarm,
+    marginBottom: 12,
+    overflow: "hidden",
+  },
+  groupHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 14,
+  },
+  groupCachet: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+  },
+  groupCachetText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: colors.primaryDark,
+  },
+  chevron: { fontSize: 12, color: colors.textMuted, marginLeft: 8 },
+  groupLoader: { paddingVertical: 16 },
+  groupReviews: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingHorizontal: 14,
+    paddingTop: 4,
+    paddingBottom: 6,
+  },
+  nestedReview: {
+    borderLeftWidth: 3,
+    borderLeftColor: colors.primarySoft,
+    paddingLeft: 10,
+    paddingVertical: 8,
+  },
+  nestedMeta: { fontSize: 12, color: colors.textMuted },
+  nestedText: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textSecondary,
+    marginTop: 3,
+  },
+  groupEmpty: {
+    fontSize: 13,
+    color: colors.textLight,
+    padding: 14,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
   centered: {
     flex: 1,
     alignItems: "center",
@@ -366,4 +812,22 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   retryText: { fontSize: 14, fontWeight: "700", color: colors.surface },
+  footer: { alignItems: "center", paddingVertical: 16 },
+  footerNote: { fontSize: 13, color: colors.textLight },
+  footerError: { fontSize: 13, color: colors.danger, marginBottom: 8 },
+  moreButton: {
+    minWidth: 180,
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  moreButtonText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.textPrimary,
+  },
 });
