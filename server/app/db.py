@@ -1,7 +1,7 @@
 from collections.abc import Iterator
 from pathlib import Path
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import settings
@@ -28,6 +28,30 @@ connect_args = (
 )
 engine = create_engine(settings.database_url, connect_args=connect_args, future=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+
+def register_sqlite_functions(target_engine) -> None:
+    """Регистрирует SQL-функцию ``casefold`` для поиска без учёта регистра.
+
+    Встроенный SQLite ``lower`` переводит в нижний регистр только ASCII:
+    «Анна» остаётся «Анной», поэтому поиск по русскому тексту не находил бы
+    слово, набранное строчными. Python-функция умеет Unicode.
+    """
+    if target_engine.dialect.name != "sqlite":
+        return
+
+    @event.listens_for(target_engine, "connect")
+    def _create_casefold(dbapi_connection, _record) -> None:
+        dbapi_connection.create_function(
+            "casefold",
+            1,
+            lambda value: value.casefold() if isinstance(value, str) else value,
+            deterministic=True,
+        )
+
+
+register_sqlite_functions(engine)
+
 
 
 def get_db() -> Iterator[Session]:

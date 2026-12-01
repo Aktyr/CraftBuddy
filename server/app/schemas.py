@@ -88,6 +88,23 @@ class ReviewOut(ApiModel):
     source_url: str
 
 
+class ReviewStatsOut(ApiModel):
+    """Сводка по всей ленте: сколько отзывов всего и по источникам."""
+
+    total: int
+    by_source: dict[str, int]
+
+
+class BeerReviewsOut(ApiModel):
+    """Отзывы, сгруппированные по сорту из каталога."""
+
+    beer_id: str
+    beer_name: str
+    review_count: int
+    avg_rating: float | None
+    last_published_at: int | None
+
+
 class StartRequest(ApiModel):
     # state и code_verifier генерирует сервер: клиенту они не нужны,
     # а verifier не должен попадать в браузер

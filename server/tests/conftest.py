@@ -11,7 +11,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db import Base, get_db
+from app.db import Base, get_db, register_sqlite_functions
 from app.main import app
 
 engine = create_engine(
@@ -19,6 +19,7 @@ engine = create_engine(
     connect_args={"check_same_thread": False},
     poolclass=StaticPool,
 )
+register_sqlite_functions(engine)
 TestingSession = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

@@ -268,6 +268,91 @@ def test_reviews_feed(client, session):
     assert client.get("/reviews", params={"source": "winestyle.ru"}).json() == []
 
 
+def _seed_review_feed(session) -> None:
+    session.add_all(
+        [
+            Beer(id="beer-1", name="Hazy IPA"),
+            Beer(id="beer-2", name="Stout Night"),
+            BeerReview(
+                id="r1",
+                beer_id="beer-1",
+                source="winestyle.ru",
+                author="Анна",
+                rating=4.0,
+                text="Плотный цитрус",
+                published_at=3000,
+                source_url="https://winestyle.ru/r1",
+            ),
+            BeerReview(
+                id="r2",
+                beer_id="beer-1",
+                source="winestyle.ru",
+                author="Борис",
+                rating=5.0,
+                text="Мягкая горечь",
+                published_at=2000,
+                source_url="https://winestyle.ru/r2",
+            ),
+            BeerReview(
+                id="r3",
+                beer_id="beer-2",
+                source="winestyle.ru",
+                author="Вера",
+                rating=3.5,
+                text="Шоколад и кофе",
+                published_at=1000,
+                source_url="https://winestyle.ru/r3",
+            ),
+            BeerReview(
+                id="r4",
+                beer_id=None,
+                source="pivo.by",
+                author="Редакция",
+                text="Обзор рынка",
+                source_url="https://pivo.by/r4",
+            ),
+        ]
+    )
+    session.commit()
+
+
+def test_reviews_search_and_pagination(client, session):
+    _seed_review_feed(session)
+
+    first = client.get("/reviews", params={"limit": 2}).json()
+    assert [item["id"] for item in first] == ["r1", "r2"]
+
+    # Обзоры без даты идут последними, а не первыми
+    second = client.get("/reviews", params={"limit": 2, "offset": 2}).json()
+    assert [item["id"] for item in second] == ["r3", "r4"]
+
+    assert [item["id"] for item in client.get("/reviews", params={"q": "цитрус"}).json()] == ["r1"]
+    assert [item["id"] for item in client.get("/reviews", params={"q": "анна"}).json()] == ["r1"]
+    # Поиск смотрит и на название сорта из каталога
+    assert [item["id"] for item in client.get("/reviews", params={"q": "stout"}).json()] == ["r3"]
+
+
+def test_reviews_stats_and_grouping(client, session):
+    _seed_review_feed(session)
+
+    stats = client.get("/reviews/stats").json()
+    assert stats["total"] == 4
+    assert stats["bySource"] == {"winestyle.ru": 3, "pivo.by": 1}
+
+    groups = client.get("/reviews/beers").json()
+    assert [group["beerName"] for group in groups] == ["Hazy IPA", "Stout Night"]
+
+    hazy = groups[0]
+    assert hazy["reviewCount"] == 2
+    assert hazy["avgRating"] == 4.5
+
+    # Журнальные обзоры без сорта в группы не попадают
+    assert all(group["beerId"] for group in groups)
+
+    filtered = client.get("/reviews/beers", params={"q": "stout"}).json()
+    assert [group["beerId"] for group in filtered] == ["beer-2"]
+
+
 def test_start_returns_to_expo_go_address(client):
     """Expo Go выбирает хост и порт в момент запуска — адрес присылает клиент."""
     return_url = "exp://192.168.1.50:8081/--/auth/vk"
