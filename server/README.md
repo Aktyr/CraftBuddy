@@ -17,6 +17,10 @@ uvicorn app.main:app --reload
 
 Схема создаётся при старте, файл БД — `server/data/craftbuddy.db`.
 
+Быстрее — из корня репозитория одной командой: `py dev.py --api-only`. Лаунчер сам
+создаст venv, поставит зависимости и поднимет API на `0.0.0.0:8000` (см. корневой
+`README.md`).
+
 ## Docker
 
 ```bash
@@ -40,23 +44,37 @@ pytest
 `error=age_restricted`, токены не выдаются.
 
 `state` и `code_verifier` генерирует сервер: PKCE-секрет не покидает сервер, а клиенту
-в `/auth/vk/start` достаточно передать платформу:
+в `/auth/vk/start` достаточно передать платформу и, при необходимости, адрес возврата:
 
 ```http
 POST /auth/vk/start
-{ "platform": "web" }
+{ "platform": "web", "returnUrl": "http://localhost:8099/auth/callback" }
 
 200 OK
 {
   "authorizeUrl": "https://id.vk.ru/authorize?...",
-  "redirectUrl": "http://localhost:8081/auth/callback"
+  "redirectUrl": "http://localhost:8099/auth/callback"
 }
 ```
 
 `redirectUrl` — тот адрес, куда сервер вернёт пользователя; клиент использует его же
 как `returnUrl` для `openAuthSessionAsync`, поэтому deep link всегда совпадает с
-настройкой сервера. Для веба это `APP_WEB_URL` (маршрут клиента `/auth/callback`),
-для нативных сборок — `APP_DEEP_LINK` (`craftbuddy://auth/vk`).
+настройкой сервера. Без `returnUrl` берутся настройки: для веба `APP_WEB_URL`
+(маршрут клиента `/auth/callback`), для нативных сборок `APP_DEEP_LINK`
+(`craftbuddy://auth/vk`).
+
+`returnUrl` нужен потому, что точный адрес знает клиент: в Expo Go хост и порт
+меняются от запуска к запуску (`exp://192.168.1.5:8081/--/auth/vk`), а веб может
+подняться не на 8081. Принимается он только из белого списка, иначе наш домен стал
+бы открытым редиректом:
+
+| Платформа | Что разрешено |
+|---|---|
+| `web` | `http(s)://localhost:<любой порт>/auth/callback`, `http(s)://127.0.0.1:<любой порт>/auth/callback` и origin'ы из `APP_ALLOWED_WEB_ORIGINS` |
+| `native` | `craftbuddy://auth/vk`, `exp(s)://<host>:<port>/--/auth/vk` |
+
+Параметры запроса и якорь в `returnUrl` запрещены: сервер сам дописывает `?ticket=`.
+Неподходящий адрес даёт `400`, а не тихий откат на настройки.
 
 Поток:
 
