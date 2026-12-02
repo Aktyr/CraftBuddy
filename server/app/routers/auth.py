@@ -5,7 +5,7 @@ from datetime import date
 from urllib.parse import urlencode
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -47,6 +47,16 @@ def _authorize_url(state: str, challenge: str) -> str:
         }
     )
     return f"{settings.vk_authorize_url}?{query}"
+
+
+def _callback_url(request: Request) -> str:
+    """Callback на том же хосте, по которому клиент пришёл к API.
+
+    В MOCK_VK браузер телефона открывает этот адрес. ``localhost`` здесь
+    указывал бы на сам телефон, поэтому берём реальный host из запроса —
+    в Expo Go это LAN-адрес компьютера с API.
+    """
+    return f"{str(request.base_url).rstrip('/')}/auth/vk/callback"
 
 
 def _redirect_base(platform: str) -> str:
@@ -91,7 +101,11 @@ def _tokens(db: Session, user: User) -> TokenResponse:
 
 
 @router.post("/vk/start", response_model=StartResponse)
-def start(payload: StartRequest, db: Session = Depends(get_db)) -> StartResponse:
+def start(
+    payload: StartRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> StartResponse:
     """Создаёт PKCE-сессию и отдаёт URL, куда отправить пользователя.
 
     state и code_verifier генерирует сервер: клиенту они не нужны, а verifier
@@ -121,7 +135,7 @@ def start(payload: StartRequest, db: Session = Depends(get_db)) -> StartResponse
     if settings.mock_vk:
         query = urlencode({"state": state, "code": "mock", "device_id": "mock-device"})
         return StartResponse(
-            authorize_url=f"{settings.vk_redirect_uri}?{query}",
+            authorize_url=f"{_callback_url(request)}?{query}",
             redirect_url=redirect_url,
         )
 

@@ -19,8 +19,10 @@ def _login(client, platform: str = "web") -> dict:
     start = client.post("/auth/vk/start", json={"platform": platform})
     assert start.status_code == 200
     authorize_url = start.json()["authorizeUrl"]
-    # В MOCK_VK сервер сразу отправляет на свой callback, минуя VK
-    assert authorize_url.startswith(settings.vk_redirect_uri)
+    # В MOCK_VK сервер сразу отправляет на свой callback, минуя VK.
+    # Хост берётся из запроса, чтобы телефон не уходил на localhost.
+    expected = f"{str(client.base_url).rstrip('/')}/auth/vk/callback"
+    assert authorize_url.startswith(expected)
     state = _state_from(authorize_url)
 
     callback = client.get(
@@ -84,6 +86,21 @@ def test_login_returns_user_and_profile(client):
 
 def test_me_requires_token(client):
     assert client.get("/me").status_code == 401
+
+
+def test_mock_start_uses_request_host(client):
+    """Телефон должен получить callback на LAN-адрес, а не на localhost."""
+    start = client.post(
+        "/auth/vk/start",
+        json={"platform": "native"},
+        headers={"host": "192.168.1.65:8000"},
+    )
+
+    assert start.status_code == 200
+    authorize_url = start.json()["authorizeUrl"]
+    assert authorize_url.startswith(
+        "http://192.168.1.65:8000/auth/vk/callback?"
+    )
 
 
 def test_start_builds_vk_url_in_real_mode(client, monkeypatch):
