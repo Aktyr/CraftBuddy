@@ -57,19 +57,12 @@ describe("getCompanionExpression", () => {
     expect(getCompanionExpression("idle").sweat).toBe(false);
   });
 
-  it("включает звёзды и праздничную ауру только на повышении уровня", () => {
-    const levelUp = getCompanionExpression("levelUp");
-    expect(levelUp.stars).toBe(true);
-    expect(levelUp.aura).toBe("celebrate");
+  it("включает звёзды только на повышении уровня", () => {
+    expect(getCompanionExpression("levelUp").stars).toBe(true);
 
     for (const state of STATES.filter((s) => s !== "levelUp")) {
       expect(getCompanionExpression(state).stars).toBe(false);
-      expect(getCompanionExpression(state).aura).not.toBe("celebrate");
     }
-  });
-
-  it("красная аура только у критического состояния", () => {
-    expect(getCompanionExpression("critical").aura).toBe("danger");
   });
 
   it("сдвигает зрачки в сторону при прогнозе", () => {

@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
   cancelAnimation,
+  useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -18,6 +19,9 @@ import {
   getCompanionExpression,
 } from "../lib/companionVisual";
 import { CompanionState } from "../types";
+
+/** SVG-группа, у которой можно анимировать `transform` из Reanimated. */
+const AnimatedG = Animated.createAnimatedComponent(G);
 
 /** Кадр подобран по границам рисунка: справа больше нет пустого поля. */
 const VIEWBOX = { x: -16, y: -16, width: 590, height: 820 };
@@ -51,11 +55,27 @@ const MOUTH = { cx: 4520, cy: 1640 };
 const SWEAT = `M 4709 1360 C 4720 1382 4726 1394 4726 1404 A 17 17 0 0 1 4692 1404 C 4692 1394 4698 1382 4709 1360 Z`;
 const STAR = `M 0 -1 L 0.22 -0.22 L 1 0 L 0.22 0.22 L 0 1 L -0.22 0.22 L -1 0 L -0.22 -0.22 Z`;
 
-const AURA_COLORS = {
-  danger: "#EF4444",
-  info: "#60A5FA",
-  celebrate: "#F59E0B",
-} as const;
+/** Цвет звёзд на повышении уровня. */
+const STAR_COLOR = "#F59E0B";
+
+/**
+ * Амплитуда и темп движения конечностей для каждого состояния.
+ * Углы в градусах: хвост качается вокруг основания, руки — вокруг плеча,
+ * голова наклоняется у шеи. Спокойные состояния двигаются медленно,
+ * радостные и критическое — быстрее.
+ */
+const LIMB_MOTION: Record<
+  CompanionState,
+  { tail: number; arm: number; head: number; duration: number }
+> = {
+  idle: { tail: 9, arm: 4, head: 2, duration: 2000 },
+  happy: { tail: 20, arm: 10, head: 4, duration: 650 },
+  cheerful: { tail: 26, arm: 14, head: 5, duration: 480 },
+  warning: { tail: 7, arm: 4, head: 2, duration: 900 },
+  critical: { tail: 16, arm: 6, head: 3, duration: 300 },
+  forecast: { tail: 5, arm: 3, head: 2, duration: 1400 },
+  levelUp: { tail: 30, arm: 16, head: 6, duration: 400 },
+};
 
 interface Props {
   state: CompanionState;
@@ -136,18 +156,45 @@ export default function CompanionCat({ state, size = 124, skin = "classic" }: Pr
   const bob = useSharedValue(0);
   const tilt = useSharedValue(0);
   const scale = useSharedValue(1);
+  const tailSwing = useSharedValue(0);
+  const armSwing = useSharedValue(0);
+  const headTilt = useSharedValue(0);
 
   useEffect(() => {
     cancelAnimation(bob);
     cancelAnimation(tilt);
     cancelAnimation(scale);
+    cancelAnimation(tailSwing);
+    cancelAnimation(armSwing);
+    cancelAnimation(headTilt);
 
     if (reducedMotion) {
       bob.value = 0;
       tilt.value = 0;
       scale.value = 1;
+      tailSwing.value = 0;
+      armSwing.value = 0;
+      headTilt.value = 0;
       return;
     }
+
+    // Конечности двигаются всегда: даже в ожидании кот дышит и машет хвостом.
+    const motion = LIMB_MOTION[state];
+    const limbTiming = {
+      duration: motion.duration,
+      easing: Easing.inOut(Easing.sin),
+    };
+    tailSwing.value = withRepeat(
+      withTiming(motion.tail, limbTiming),
+      -1,
+      true,
+    );
+    armSwing.value = withRepeat(withTiming(motion.arm, limbTiming), -1, true);
+    headTilt.value = withRepeat(
+      withTiming(motion.head, limbTiming),
+      -1,
+      true,
+    );
 
     switch (state) {
       case "idle":
@@ -248,7 +295,7 @@ export default function CompanionCat({ state, size = 124, skin = "classic" }: Pr
         );
         break;
     }
-  }, [bob, reducedMotion, scale, state, tilt]);
+  }, [armSwing, bob, headTilt, reducedMotion, scale, state, tailSwing, tilt]);
 
   useEffect(() => {
     if (reducedMotion) {
@@ -287,8 +334,21 @@ export default function CompanionCat({ state, size = 124, skin = "classic" }: Pr
     ],
   }));
 
+  // SVG-группы не принимают useAnimatedStyle: их transform задаётся строкой.
+  const tailProps = useAnimatedProps(() => ({
+    transform: `rotate(${tailSwing.value},772,665)`,
+  }));
+  const leftArmProps = useAnimatedProps(() => ({
+    transform: `rotate(${-14 + armSwing.value},854.6,499.1)`,
+  }));
+  const rightArmProps = useAnimatedProps(() => ({
+    transform: `rotate(${14 - armSwing.value},863.6,499.1)`,
+  }));
+  const headProps = useAnimatedProps(() => ({
+    transform: `translate(-4239.1282,-1224.9691) rotate(${headTilt.value},4520,1980)`,
+  }));
+
   const eyeOpen = blink ? 0.05 : expression.eyeOpen;
-  const auraColor = expression.aura ? AURA_COLORS[expression.aura] : null;
 
   return (
     <Animated.View
@@ -302,26 +362,17 @@ export default function CompanionCat({ state, size = 124, skin = "classic" }: Pr
         height={size * RATIO}
         viewBox={`${VIEWBOX.x} ${VIEWBOX.y} ${VIEWBOX.width} ${VIEWBOX.height}`}
       >
-        {auraColor && (
-          <Ellipse
-            cx={280}
-            cy={330}
-            rx={270}
-            ry={330}
-            fill={auraColor}
-            opacity={0.12}
-          />
-        )}
-
         <G transform="translate(-581.56731,14.873521)">
           {/* Хвост рисуем первым: тело и лапы перекрывают его основание. */}
-          <Path
-            d="M 772 665 C 700 690 660 630 672 565"
-            stroke={palette.body}
-            strokeWidth={26}
-            strokeLinecap="round"
-            fill="none"
-          />
+          <AnimatedG animatedProps={tailProps}>
+            <Path
+              d="M 772 665 C 700 690 660 630 672 565"
+              stroke={palette.body}
+              strokeWidth={26}
+              strokeLinecap="round"
+              fill="none"
+            />
+          </AnimatedG>
 
           <G>
             <Path d={LIMB} transform="matrix(0.55555557,0,0,0.71642556,476.00636,-223.39114)" fill={palette.body} />
@@ -332,25 +383,25 @@ export default function CompanionCat({ state, size = 124, skin = "classic" }: Pr
             <Path d={LIMB_PAW} transform="matrix(0.47919155,0,0,0.992428,524.43468,-636.8734)" fill={palette.belly} />
           </G>
 
-          {/* Руки опущены из T-позы поворотом вокруг плеча. */}
-          <G transform="rotate(-14,854.6,499.1)">
+          {/* Руки опущены из T-позы и мягко покачиваются вокруг плеча. */}
+          <AnimatedG animatedProps={leftArmProps}>
             <G transform="rotate(90,1111.9696,-532.71228)">
               <Path d={LIMB} transform="matrix(0.43993458,0,0,0.72376982,1881.6552,-1101.8355)" fill={palette.body} />
               <Path d={LIMB_PAW} transform="matrix(0.37946325,0,0,1.0026018,1839.2017,-1519.5566)" fill={palette.belly} />
             </G>
-          </G>
-          <G transform="rotate(14,863.6,499.1)">
+          </AnimatedG>
+          <AnimatedG animatedProps={rightArmProps}>
             <G transform="rotate(-90,1244.5786,1122.8265)">
               <Path d={LIMB} transform="matrix(0.43993458,0,0,0.72376982,1594.1965,-72.515109)" fill={palette.body} />
               <Path d={LIMB_PAW} transform="matrix(0.37946325,0,0,1.0026018,1551.7429,-490.23611)" fill={palette.belly} />
             </G>
-          </G>
+          </AnimatedG>
 
           <Path d={TORSO} fill={palette.body} />
           <Path d={STOMACH} fill={palette.belly} />
         </G>
 
-        <G transform="translate(-4239.1282,-1224.9691)">
+        <AnimatedG animatedProps={headProps}>
           <Path d={WHISKERS} transform="matrix(-0.33664776,0,0,-0.32289901,4364.3322,1910.206)" fill={palette.detail} />
           <Path d={HEAD} fill={palette.body} />
           <Path d={NOSE} fill={palette.nose} stroke={palette.nose} strokeWidth={0.0309426} />
@@ -403,14 +454,14 @@ export default function CompanionCat({ state, size = 124, skin = "classic" }: Pr
           )}
 
           {expression.sweat && <Path d={SWEAT} fill="#60A5FA" />}
-        </G>
+        </AnimatedG>
 
         {expression.stars && (
           <G>
-            <Star x={55} y={130} size={16} color={AURA_COLORS.celebrate} />
-            <Star x={525} y={95} size={12} color={AURA_COLORS.celebrate} />
-            <Star x={540} y={300} size={10} color={AURA_COLORS.celebrate} />
-            <Star x={45} y={360} size={12} color={AURA_COLORS.celebrate} />
+            <Star x={55} y={130} size={16} color={STAR_COLOR} />
+            <Star x={525} y={95} size={12} color={STAR_COLOR} />
+            <Star x={540} y={300} size={10} color={STAR_COLOR} />
+            <Star x={45} y={360} size={12} color={STAR_COLOR} />
           </G>
         )}
       </Svg>

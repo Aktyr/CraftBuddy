@@ -5,7 +5,6 @@ import { CompanionState } from "../types";
  * состояния можно было проверить тестами без рендера SVG.
  */
 export type CompanionMouth = "none" | "smile" | "frown" | "open";
-export type CompanionAura = "danger" | "info" | "celebrate" | null;
 
 export interface CompanionExpression {
   /** Насколько открыты глаза: 1 — обычные, 0 — закрыты, >1 — широко. */
@@ -19,7 +18,6 @@ export interface CompanionExpression {
   sweat: boolean;
   /** Звёзды вокруг головы на повышении уровня. */
   stars: boolean;
-  aura: CompanionAura;
 }
 
 const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
@@ -30,7 +28,6 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "none",
     sweat: false,
     stars: false,
-    aura: null,
   },
   happy: {
     eyeOpen: 0.55,
@@ -39,7 +36,6 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "smile",
     sweat: false,
     stars: false,
-    aura: null,
   },
   cheerful: {
     eyeOpen: 0.35,
@@ -48,7 +44,6 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "smile",
     sweat: false,
     stars: false,
-    aura: null,
   },
   warning: {
     eyeOpen: 0.75,
@@ -57,7 +52,6 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "frown",
     sweat: true,
     stars: false,
-    aura: "info",
   },
   critical: {
     eyeOpen: 1.15,
@@ -66,7 +60,6 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "open",
     sweat: false,
     stars: false,
-    aura: "danger",
   },
   forecast: {
     eyeOpen: 0.9,
@@ -75,7 +68,6 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "frown",
     sweat: true,
     stars: false,
-    aura: "info",
   },
   levelUp: {
     eyeOpen: 0.4,
@@ -84,7 +76,6 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "smile",
     sweat: false,
     stars: true,
-    aura: "celebrate",
   },
 };
 
