@@ -82,6 +82,8 @@ interface Props {
   /** Ширина кота в точках. Высота считается по пропорции кадра. */
   size?: number;
   skin?: CompanionSkin;
+  /** Идёт наливание: кот наклоняется к бокалу и двигается быстрее. */
+  pouring?: boolean;
 }
 
 function Eye({
@@ -147,7 +149,12 @@ function Star({
   );
 }
 
-export default function CompanionCat({ state, size = 124, skin = "classic" }: Props) {
+export default function CompanionCat({
+  state,
+  size = 124,
+  skin = "classic",
+  pouring = false,
+}: Props) {
   const palette = COMPANION_SKINS[skin];
   const expression = getCompanionExpression(state);
   const reducedMotion = useReducedMotion();
@@ -195,6 +202,26 @@ export default function CompanionCat({ state, size = 124, skin = "classic" }: Pr
       -1,
       true,
     );
+
+    // Во время наливания кот наклоняется к бокалу и двигается заметно
+    // быстрее: это отдельный режим, который перекрывает движение состояния.
+    if (pouring) {
+      const pourTiming = { duration: 260, easing: Easing.inOut(Easing.quad) };
+      tailSwing.value = withRepeat(withTiming(24, pourTiming), -1, true);
+      armSwing.value = withRepeat(withTiming(18, pourTiming), -1, true);
+      headTilt.value = withRepeat(withTiming(-6, pourTiming), -1, true);
+      bob.value = withRepeat(
+        withSequence(
+          withTiming(-7, { duration: 140, easing: Easing.out(Easing.quad) }),
+          withTiming(0, { duration: 160, easing: Easing.in(Easing.quad) }),
+        ),
+        -1,
+        false,
+      );
+      tilt.value = withTiming(0, { duration: 160 });
+      scale.value = withTiming(1.03, { duration: 160 });
+      return;
+    }
 
     switch (state) {
       case "idle":
@@ -295,7 +322,17 @@ export default function CompanionCat({ state, size = 124, skin = "classic" }: Pr
         );
         break;
     }
-  }, [armSwing, bob, headTilt, reducedMotion, scale, state, tailSwing, tilt]);
+  }, [
+    armSwing,
+    bob,
+    headTilt,
+    pouring,
+    reducedMotion,
+    scale,
+    state,
+    tailSwing,
+    tilt,
+  ]);
 
   useEffect(() => {
     if (reducedMotion) {
@@ -348,7 +385,12 @@ export default function CompanionCat({ state, size = 124, skin = "classic" }: Pr
     transform: `translate(-4239.1282,-1224.9691) rotate(${headTilt.value},4520,1980)`,
   }));
 
-  const eyeOpen = blink ? 0.05 : expression.eyeOpen;
+  // Во время наливания глаза широко открыты: кот следит за уровнем пива.
+  const eyeOpen = blink
+    ? 0.05
+    : pouring
+      ? Math.max(expression.eyeOpen, 1.1)
+      : expression.eyeOpen;
 
   return (
     <Animated.View

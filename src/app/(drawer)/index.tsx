@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
-import BacChart from "../../components/BacChart";
 import BeerGlass from "../../components/BeerGlass";
 import Companion from "../../components/Companion";
 import QrIcon from "../../components/icons/QrIcon";
@@ -37,6 +36,7 @@ export default function Home() {
   const [now, setNow] = useState(Date.now());
   const liquidLayers = useLiquidLayers(now);
   const [justLeveledUp, setJustLeveledUp] = useState(false);
+  const [pouring, setPouring] = useState(false);
   const prevLevelRef = useRef(Math.floor(xp / LEVEL_XP));
 
   useFocusEffect(
@@ -90,13 +90,16 @@ export default function Home() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <BeerGlass
-          layers={liquidLayers}
-          size={130}
-          glassId={profile.preferredGlass}
-          accessibilityLabel={`Бокал с ${liquidLayers.length} слоями пива`}
-        />
-        <Companion state={state} />
+        <View style={styles.hero}>
+          <BeerGlass
+            layers={liquidLayers}
+            size={120}
+            glassId={profile.preferredGlass}
+            accessibilityLabel={`Бокал с ${liquidLayers.length} слоями пива`}
+            onPourStateChange={setPouring}
+          />
+          <Companion state={state} pouring={pouring} />
+        </View>
         <Text style={styles.bac}>BAC: {bac.toFixed(3)}</Text>
         <Text style={styles.muted}>
           Чекинов: {activeCheckins.length} · XP: {xp} · Ур.
@@ -108,7 +111,6 @@ export default function Home() {
             <Text style={styles.statItem}>🍺 {stats.favoriteStyle}</Text>
           </View>
         ) : null}
-        <BacChart checkins={activeCheckins} profile={profile} now={now} />
         {blockReason === "hard" ? (
           <View style={styles.blocked}>
             <Text style={styles.blockedTitle}>Критический уровень</Text>
@@ -214,6 +216,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 24,
     paddingTop: 16,
+  },
+  hero: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "center",
+    gap: 10,
+    width: "100%",
+    marginTop: 4,
   },
   bac: {
     fontSize: 36,

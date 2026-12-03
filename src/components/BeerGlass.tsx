@@ -6,10 +6,12 @@ import Animated, {
   Easing,
   SharedValue,
   useAnimatedProps,
+  useReducedMotion,
   useSharedValue,
+  withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { ClipPath, Defs, G, Path, Rect } from "react-native-svg";
+import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from "react-native-svg";
 import { getBeerAccent } from "../lib/beerColor";
 import { getGlassShape } from "../lib/glassShapes";
 import { colors } from "../lib/theme";
@@ -27,6 +29,43 @@ const POUR_DURATION_MS = 600;
 const LEVEL_DURATION_MS = 900;
 const OVERLAP_PX = 3;
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const AnimatedG = Animated.createAnimatedComponent(G);
+
+/** Пена на поверхности пива. */
+const FOAM_COLOR = "#FFF8E7";
+const FOAM_HEIGHT = 7;
+/** Полный подъём пузырька от дна до поверхности. */
+const BUBBLE_RISE_MS = 3400;
+
+/** Пузырьки в пиве: phase разводит их по времени, чтобы они не всплывали синхронно. */
+const BUBBLES = [
+  { cx: 36, radius: 2.2, phase: 0 },
+  { cx: 48, radius: 1.5, phase: 0.24 },
+  { cx: 58, radius: 2.6, phase: 0.42 },
+  { cx: 42, radius: 1.3, phase: 0.61 },
+  { cx: 54, radius: 1.9, phase: 0.83 },
+];
+
+/** Кружки пены в координатах относительно поверхности жидкости. */
+const FOAM_BUMPS = [
+  { cx: 6, cy: -1, radius: 5 },
+  { cx: 19, cy: -3, radius: 6 },
+  { cx: 33, cy: -1.5, radius: 5 },
+  { cx: 47, cy: -4, radius: 6.5 },
+  { cx: 61, cy: -2, radius: 5.5 },
+  { cx: 75, cy: -4, radius: 6 },
+  { cx: 89, cy: -1.5, radius: 5 },
+];
+
+/** Нижняя кромка пены: кружки свисают в пиво и делают край неровным. */
+const FOAM_DRIPS = [
+  { cx: 14, cy: 5, radius: 2.5 },
+  { cx: 30, cy: 4.5, radius: 2 },
+  { cx: 52, cy: 5.5, radius: 3 },
+  { cx: 68, cy: 4.5, radius: 2.2 },
+  { cx: 84, cy: 5, radius: 2.6 },
+];
 
 interface LayerGeometry {
   id: string;
@@ -104,12 +143,90 @@ function LiquidRect({
   );
 }
 
+/**
+ * Пена следует за уровнем жидкости: группа целиком сдвигается к поверхности.
+ * Так пена не отстаёт от слоёв при наливании и выветривании.
+ */
+function Foam({ fillLevel }: { fillLevel: SharedValue<number> }) {
+  const animatedProps = useAnimatedProps(() => ({
+    transform: `translate(0, ${GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value})`,
+    opacity: fillLevel.value > 0.5 ? 1 : 0,
+  }));
+
+  return (
+    <AnimatedG animatedProps={animatedProps}>
+      <Rect
+        x={0}
+        y={-2}
+        width={VIEWBOX_WIDTH}
+        height={FOAM_HEIGHT}
+        rx={3}
+        fill={FOAM_COLOR}
+      />
+      {FOAM_DRIPS.map((drip) => (
+        <Circle
+          key={`drip-${drip.cx}`}
+          cx={drip.cx}
+          cy={drip.cy}
+          r={drip.radius}
+          fill={FOAM_COLOR}
+        />
+      ))}
+      {FOAM_BUMPS.map((bump) => (
+        <Circle
+          key={`${bump.cx}-${bump.cy}`}
+          cx={bump.cx}
+          cy={bump.cy}
+          r={bump.radius}
+          fill={FOAM_COLOR}
+        />
+      ))}
+    </AnimatedG>
+  );
+}
+
+interface BubbleProps {
+  cx: number;
+  radius: number;
+  /** Сдвиг по фазе, чтобы пузырьки всплывали вразнобой. */
+  phase: number;
+  fillLevel: SharedValue<number>;
+  progress: SharedValue<number>;
+}
+
+/** Пузырёк поднимается от дна к поверхности и гаснет у кромки пены. */
+function Bubble({ cx, radius, phase, fillLevel, progress }: BubbleProps) {
+  const animatedProps = useAnimatedProps(() => {
+    const surface = GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value;
+    const floor = GLASS_TOP + GLASS_INNER_HEIGHT - 8;
+    const travel = Math.max(0, floor - surface - 10);
+    const t = (progress.value + phase) % 1;
+    const fade = t > 0.8 ? Math.max(0, (1 - t) / 0.2) : 1;
+
+    return {
+      cy: floor - travel * t,
+      opacity: fillLevel.value > 10 ? 0.6 * fade : 0,
+    };
+  });
+
+  return (
+    <AnimatedCircle
+      cx={cx}
+      r={radius}
+      fill="#FFFFFF"
+      animatedProps={animatedProps}
+    />
+  );
+}
+
 interface Props {
   layers: LiquidLayer[];
   size?: number;
   accessibilityLabel?: string;
   backgroundColor?: string;
   glassId?: GlassId;
+  /** Сообщает родителю, что бокал начал или закончил наполняться. */
+  onPourStateChange?: (pouring: boolean) => void;
 }
 
 export default function BeerGlass({
@@ -118,13 +235,25 @@ export default function BeerGlass({
   accessibilityLabel,
   backgroundColor = colors.bg,
   glassId = "pint",
+  onPourStateChange,
 }: Props) {
   const shape = getGlassShape(glassId);
   const outsideGlass = `M 0 0 H ${VIEWBOX_WIDTH} V ${VIEWBOX_HEIGHT} H 0 Z ${shape.outline}`;
   const [isFocused, setIsFocused] = useState(false);
   const fillLevel = useSharedValue(0);
+  const bubbleProgress = useSharedValue(0);
+  const reducedMotion = useReducedMotion();
   const isFirstFill = useRef(true);
+  /** Предыдущий целевой уровень: наливаем только когда он растёт. */
+  const previousFillRef = useRef(0);
+  // Колбэк храним в ref: родитель может передать новую функцию на каждом
+  // рендере, но это не должно перезапускать анимацию наполнения.
+  const onPourStateChangeRef = useRef(onPourStateChange);
   const height = size * (VIEWBOX_HEIGHT / VIEWBOX_WIDTH);
+
+  useEffect(() => {
+    onPourStateChangeRef.current = onPourStateChange;
+  }, [onPourStateChange]);
 
   // На экране скинов одновременно живёт несколько бокалов, и у выбранного
   // id клипа совпадал бы с бокалом на главном экране. Повторяющийся id ломает
@@ -146,20 +275,57 @@ export default function BeerGlass({
     : 0;
 
   useEffect(() => {
+    if (reducedMotion) {
+      cancelAnimation(bubbleProgress);
+      bubbleProgress.value = 0.45;
+      return;
+    }
+
+    bubbleProgress.value = withRepeat(
+      withTiming(1, { duration: BUBBLE_RISE_MS, easing: Easing.linear }),
+      -1,
+      false,
+    );
+    return () => cancelAnimation(bubbleProgress);
+  }, [bubbleProgress, reducedMotion]);
+
+  useEffect(() => {
     if (!isFocused) {
       cancelAnimation(fillLevel);
       fillLevel.value = 0;
       // При возврате на экран наливаем заново, как при первом показе
       isFirstFill.current = true;
+      previousFillRef.current = 0;
+      onPourStateChangeRef.current?.(false);
       return;
     }
 
+    const duration = isFirstFill.current
+      ? POUR_DURATION_MS
+      : LEVEL_DURATION_MS;
     const config = isFirstFill.current
       ? { duration: POUR_DURATION_MS, easing: Easing.out(Easing.cubic) }
       : { duration: LEVEL_DURATION_MS, easing: Easing.inOut(Easing.quad) };
 
     isFirstFill.current = false;
     fillLevel.value = withTiming(targetFill, config);
+
+    // Выветривание опускает уровень каждые несколько секунд: это не наливание,
+    // поэтому кот реагирует только на заметный подъём.
+    const isPouring = targetFill > previousFillRef.current + 0.5;
+    previousFillRef.current = targetFill;
+
+    if (!isPouring) {
+      onPourStateChangeRef.current?.(false);
+      return;
+    }
+
+    onPourStateChangeRef.current?.(true);
+    const timer = setTimeout(
+      () => onPourStateChangeRef.current?.(false),
+      duration,
+    );
+    return () => clearTimeout(timer);
   }, [fillLevel, isFocused, targetFill]);
 
   return (
@@ -191,6 +357,17 @@ export default function BeerGlass({
               fillLevel={fillLevel}
             />
           ))}
+          {BUBBLES.map((bubble) => (
+            <Bubble
+              key={bubble.cx}
+              cx={bubble.cx}
+              radius={bubble.radius}
+              phase={bubble.phase}
+              fillLevel={fillLevel}
+              progress={bubbleProgress}
+            />
+          ))}
+          <Foam fillLevel={fillLevel} />
         </G>
         <Path d={outsideGlass} fill={backgroundColor} fillRule="evenodd" />
         <Path

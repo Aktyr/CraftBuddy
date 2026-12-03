@@ -18,34 +18,40 @@ const MESSAGES: Record<CompanionState, string> = {
 interface Props {
   state: CompanionState;
   skin?: CompanionSkin;
+  /** Идёт наливание: кот реагирует на поднимающийся уровень пива. */
+  pouring?: boolean;
 }
 
-export default function Companion({ state, skin = "classic" }: Props) {
+export default function Companion({
+  state,
+  skin = "classic",
+  pouring = false,
+}: Props) {
   const message = MESSAGES[state] ?? MESSAGES.idle;
 
   return (
     <View style={styles.container}>
-      <CompanionCat state={state} skin={skin} size={108} />
       <View style={styles.bubble}>
-        <View style={styles.bubbleTail} />
         <Text style={styles.text}>{message}</Text>
+        <View style={styles.bubbleTail} />
       </View>
+      <CompanionCat state={state} skin={skin} size={96} pouring={pouring} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: "row",
     alignItems: "center",
-    width: "100%",
+    flexShrink: 1,
     marginVertical: 8,
   },
   bubble: {
-    flex: 1,
-    marginLeft: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    maxWidth: 170,
+    width: "100%",
+    marginBottom: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
     borderRadius: 16,
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -54,20 +60,21 @@ const styles = StyleSheet.create({
   // Квадрат, повёрнутый на 45°, образует хвостик пузыря в сторону кота.
   bubbleTail: {
     position: "absolute",
-    left: -7,
-    top: "50%",
-    marginTop: -7,
+    bottom: -7,
+    left: "50%",
+    marginLeft: -7,
     width: 14,
     height: 14,
     backgroundColor: colors.surface,
-    borderLeftWidth: 1,
+    borderRightWidth: 1,
     borderBottomWidth: 1,
     borderColor: colors.borderWarm,
     transform: [{ rotate: "45deg" }],
   },
   text: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "600",
     color: colors.textPrimary,
+    textAlign: "center",
   },
 });
