@@ -19,7 +19,9 @@ import { GlassId } from "../types";
 import { LiquidLayer } from "../types/LiquidLayer";
 
 const VIEWBOX_WIDTH = 100;
-const VIEWBOX_HEIGHT = 140;
+/** Сверху оставляем место, чтобы пена могла подняться над краем бокала. */
+const VIEWBOX_TOP = -16;
+const VIEWBOX_HEIGHT = 156;
 const GLASS_TOP = 10;
 const GLASS_BOTTOM = 130;
 const GLASS_INNER_HEIGHT = GLASS_BOTTOM - GLASS_TOP;
@@ -34,6 +36,8 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /** Пена на поверхности пива. */
 const FOAM_COLOR = "#FFFFFF";
+/** Тёплая обводка отделяет белую пену от светлого фона приложения. */
+const FOAM_EDGE_COLOR = "#BF7A1E";
 /** Высота полосы пены в единицах viewBox: на маленьком бокале пена должна читаться. */
 const FOAM_HEIGHT = 13;
 /** Полный подъём пузырька от дна до поверхности. */
@@ -50,14 +54,21 @@ const BUBBLES = [
 ];
 
 /**
- * Силуэт пены: волнистая верхняя кромка, ровная полоса и свисающие капли.
- * Путь задан относительно точки (0, 0) на поверхности, поэтому его достаточно
- * сдвинуть по вертикали, подставив верхнюю координату в `M`.
+ * Силуэт пены: волнистая верхняя кромка, полоса и свисающие капли.
+ * Волны заданы относительными командами, поэтому высоту полосы можно менять
+ * без пересборки пути: в кадре анимируется только `d`.
  */
-const FOAM_SHAPE =
-  "q 10 -6 20 0 q 10 -6 20 0 q 10 -6 20 0 q 10 -6 20 0 q 10 -6 20 0 " +
-  `v ${FOAM_HEIGHT} ` +
-  "q -10 4 -20 0 q -10 4 -20 0 q -10 4 -20 0 q -10 4 -20 0 q -10 4 -20 0 z";
+const FOAM_WAVES = 9;
+const FOAM_WAVE_STEP = VIEWBOX_WIDTH / FOAM_WAVES;
+const FOAM_WAVE_HALF = FOAM_WAVE_STEP / 2;
+const FOAM_TOP_WAVES = Array.from(
+  { length: FOAM_WAVES },
+  () => `q ${FOAM_WAVE_HALF} -5 ${FOAM_WAVE_STEP} 0`,
+).join(" ");
+const FOAM_BOTTOM_WAVES = Array.from(
+  { length: FOAM_WAVES },
+  () => `q -${FOAM_WAVE_HALF} 4 -${FOAM_WAVE_STEP} 0`,
+).join(" ");
 
 interface LayerGeometry {
   id: string;
@@ -146,20 +157,30 @@ function LiquidRect({
 function Foam({ fillLevel }: { fillLevel: SharedValue<number> }) {
   const animatedProps = useAnimatedProps(() => {
     const surface = GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value;
-    // Верхнюю кромку не выпускаем за горлышко: при полном бокале лишняя
-    // высота обрезается клипом, а пена всё равно перекрывает поверхность.
-    const top = Math.max(GLASS_TOP - 1, surface - 1);
+    // Полный бокал даёт высокую шапку: пена законно вспухает над краем.
+    // До 60% уровня она остаётся плоской, дальше шапка растёт до восьми единиц.
+    const fullness = Math.min(1, fillLevel.value / GLASS_INNER_HEIGHT);
+    const crown = 8 * Math.max(0, (fullness - 0.6) / 0.4);
+    const top = surface - FOAM_HEIGHT - crown;
+    // Низ пены заходит на две единицы в пиво: между пеной и жидкостью
+    // не должно быть светлой щели.
+    const height = FOAM_HEIGHT + crown + 2;
 
     return {
-      d: `M 0 ${top} ${FOAM_SHAPE}`,
+      d: `M 0 ${top} ${FOAM_TOP_WAVES} v ${height} ${FOAM_BOTTOM_WAVES} z`,
       opacity: fillLevel.value > 1 ? 1 : 0,
     };
   });
 
   return (
     <AnimatedPath
-      d={`M 0 ${GLASS_TOP} ${FOAM_SHAPE}`}
+      d={`M 0 ${GLASS_TOP - FOAM_HEIGHT} ${FOAM_TOP_WAVES} v ${
+        FOAM_HEIGHT + 2
+      } ${FOAM_BOTTOM_WAVES} z`}
       fill={FOAM_COLOR}
+      stroke={FOAM_EDGE_COLOR}
+      strokeWidth={1.8}
+      strokeLinejoin="round"
       animatedProps={animatedProps}
     />
   );
@@ -223,7 +244,10 @@ export default function BeerGlass({
   onPourStateChange,
 }: Props) {
   const shape = getGlassShape(glassId);
-  const outsideGlass = `M 0 0 H ${VIEWBOX_WIDTH} V ${VIEWBOX_HEIGHT} H 0 Z ${shape.outline}`;
+  // Верх кадра начинается выше горлышка: там живёт шапка пены.
+  const outsideGlass = `M 0 ${VIEWBOX_TOP} H ${VIEWBOX_WIDTH} V ${
+    VIEWBOX_TOP + VIEWBOX_HEIGHT
+  } H 0 Z ${shape.outline}`;
   const [isFocused, setIsFocused] = useState(false);
   const fillLevel = useSharedValue(0);
   const bubbleProgress = useSharedValue(0);
@@ -245,6 +269,18 @@ export default function BeerGlass({
   // клип на нативной стороне, поэтому делаем его уникальным для инстанса.
   const instanceId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const clipId = `glassClip-${glassId}-${instanceId}`;
+  // Пена не режется контуром бокала: у полного бокала она поднимается над
+  // горлышком. Объединение контура и купола над краем даёт пене выйти наружу,
+  // но не расплескаться в стороны.
+  const foamClipId = `${clipId}-foam`;
+  const mouthMid = (shape.mouth.left + shape.mouth.right) / 2;
+  // Купол уходит выше кадра: он скругляет плечи пены, но не срезает её
+  // волнистую верхнюю кромку.
+  const crownTop = VIEWBOX_TOP - 2;
+  const foamDome =
+    `M ${shape.mouth.left} ${GLASS_TOP} ` +
+    `Q ${shape.mouth.left} ${crownTop} ${mouthMid} ${crownTop} ` +
+    `Q ${shape.mouth.right} ${crownTop} ${shape.mouth.right} ${GLASS_TOP} Z`;
 
   useFocusEffect(
     useCallback(() => {
@@ -254,9 +290,13 @@ export default function BeerGlass({
   );
 
   const layerData = buildLayerGeometry(layers);
-  // Уровень жидкости — верхняя кромка самого верхнего слоя
+  // Уровень жидкости — верхняя кромка самого верхнего слоя. Перекрытие
+  // слоёв не должно поднимать жидкость выше горлышка.
   const targetFill = layerData.length
-    ? GLASS_INNER_HEIGHT - layerData[layerData.length - 1].targetY
+    ? Math.min(
+        GLASS_INNER_HEIGHT,
+        GLASS_INNER_HEIGHT - layerData[layerData.length - 1].targetY,
+      )
     : 0;
 
   useEffect(() => {
@@ -323,13 +363,17 @@ export default function BeerGlass({
       <Svg
         width={size}
         height={height}
-        viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
+        viewBox={`0 ${VIEWBOX_TOP} ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
       >
         <Defs>
           {/* Клип по внешнему контуру: жидкость уходит под обводку бокала,
               поэтому между ней и стенкой не остаётся светлой щели */}
           <ClipPath id={clipId}>
             <Path d={shape.outline} />
+          </ClipPath>
+          <ClipPath id={foamClipId}>
+            <Path d={shape.outline} />
+            <Path d={foamDome} />
           </ClipPath>
         </Defs>
         <G clipPath={`url(#${clipId})`}>
@@ -352,7 +396,6 @@ export default function BeerGlass({
               progress={bubbleProgress}
             />
           ))}
-          <Foam fillLevel={fillLevel} />
         </G>
         <Path d={outsideGlass} fill={backgroundColor} fillRule="evenodd" />
         <Path
@@ -380,6 +423,11 @@ export default function BeerGlass({
           opacity="0.4"
           strokeLinecap="round"
         />
+        {/* Пена рисуется поверх фона и обводки: иначе заливка «вне бокала»
+            закрывала шапку над горлышком и бокал выглядел запаянным. */}
+        <G clipPath={`url(#${foamClipId})`}>
+          <Foam fillLevel={fillLevel} />
+        </G>
       </Svg>
     </View>
   );
