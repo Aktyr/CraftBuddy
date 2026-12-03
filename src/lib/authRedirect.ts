@@ -48,6 +48,28 @@ export function authErrorMessage(code: string | null | undefined): string {
 }
 
 /**
+ * Хост, по которому телефон реально открыл Expo Go.
+ *
+ * `expoConfig.hostUri` иногда равен `127.0.0.1` (например, если манифест
+ * запросили локально). В таком случае берём authority из `linkingUri` —
+ * это тот самый `exp://<host>:<port>/--/`, по которому приложение запущено.
+ */
+export function expoGoHost(
+  hostUri: string | null | undefined,
+  linkingUri: string | null | undefined,
+): string | undefined {
+  const configured = hostUri?.split("?")[0]?.replace(/\/+$/, "");
+  if (
+    configured &&
+    !/^(localhost|127\.0\.0\.1)(?::\d+)?(?:\/|$)/i.test(configured)
+  ) {
+    return configured;
+  }
+
+  return linkingUri?.match(/^[a-z][a-z0-9+.-]*:\/\/([^/]+)/i)?.[1];
+}
+
+/**
  * Адрес возврата в нативное приложение после VK.
  *
  * В Expo Go `Linking.createURL` берёт схему из `app.json` и отдаёт

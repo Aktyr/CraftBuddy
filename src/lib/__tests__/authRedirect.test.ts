@@ -1,5 +1,6 @@
 import {
   authErrorMessage,
+  expoGoHost,
   nativeAuthReturnUrl,
   parseAuthRedirect,
 } from "../authRedirect";
@@ -60,6 +61,34 @@ describe("authErrorMessage", () => {
   it("на неизвестный код даёт общий текст", () => {
     const message = authErrorMessage("something_new");
     expect(message).toBe("Не удалось войти через VK. Попробуйте ещё раз.");
+  });
+});
+
+describe("expoGoHost", () => {
+  it("берёт LAN-хост из hostUri", () => {
+    expect(expoGoHost("192.168.1.65:8081", "exp://127.0.0.1:8081/--/")).toBe(
+      "192.168.1.65:8081",
+    );
+  });
+
+  it("заменяет локальный hostUri на authority из linkingUri", () => {
+    expect(expoGoHost("127.0.0.1:8081", "exp://192.168.1.65:8081/--/")).toBe(
+      "192.168.1.65:8081",
+    );
+    expect(expoGoHost("localhost:8081", "exp://192.168.1.65:8081/--/")).toBe(
+      "192.168.1.65:8081",
+    );
+  });
+
+  it("без hostUri берёт хост из linkingUri", () => {
+    expect(expoGoHost(undefined, "exp://192.168.1.65:8081/--/")).toBe(
+      "192.168.1.65:8081",
+    );
+  });
+
+  it("без обоих источников возвращает undefined", () => {
+    expect(expoGoHost(undefined, undefined)).toBeUndefined();
+    expect(expoGoHost("", "")).toBeUndefined();
   });
 });
 
