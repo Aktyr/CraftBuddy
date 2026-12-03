@@ -1,4 +1,8 @@
-import { authErrorMessage, parseAuthRedirect } from "../authRedirect";
+import {
+  authErrorMessage,
+  nativeAuthReturnUrl,
+  parseAuthRedirect,
+} from "../authRedirect";
 
 describe("parseAuthRedirect", () => {
   it("достаёт тикет из deep link", () => {
@@ -56,5 +60,26 @@ describe("authErrorMessage", () => {
   it("на неизвестный код даёт общий текст", () => {
     const message = authErrorMessage("something_new");
     expect(message).toBe("Не удалось войти через VK. Попробуйте ещё раз.");
+  });
+});
+
+describe("nativeAuthReturnUrl", () => {
+  const FALLBACK = "craftbuddy://auth/vk";
+
+  it("в Expo Go собирает exp-адрес с dev-хостом", () => {
+    expect(nativeAuthReturnUrl("192.168.1.65:8081", FALLBACK)).toBe(
+      "exp://192.168.1.65:8081/--/auth/vk",
+    );
+  });
+
+  it("отбрасывает query и хвостовой слэш у hostUri", () => {
+    expect(nativeAuthReturnUrl("192.168.1.65:8081/?foo=1", FALLBACK)).toBe(
+      "exp://192.168.1.65:8081/--/auth/vk",
+    );
+  });
+
+  it("без dev-хоста оставляет схему сборки", () => {
+    expect(nativeAuthReturnUrl(undefined, FALLBACK)).toBe(FALLBACK);
+    expect(nativeAuthReturnUrl("", FALLBACK)).toBe(FALLBACK);
   });
 });

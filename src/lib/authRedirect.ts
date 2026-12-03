@@ -46,3 +46,19 @@ export function authErrorMessage(code: string | null | undefined): string {
   if (!code) return "Не удалось войти через VK. Попробуйте ещё раз.";
   return MESSAGES[code] ?? "Не удалось войти через VK. Попробуйте ещё раз.";
 }
+
+/**
+ * Адрес возврата в нативное приложение после VK.
+ *
+ * В Expo Go `Linking.createURL` берёт схему из `app.json` и отдаёт
+ * `craftbuddy://auth/vk`. Открыть такую схему умеет только сборка
+ * приложения, а сам Expo Go ждёт `exp://<host>/--/...`. Поэтому при
+ * известном dev-хосте адрес собирается явно.
+ */
+export function nativeAuthReturnUrl(
+  expoGoHost: string | null | undefined,
+  fallback: string,
+): string {
+  const host = expoGoHost?.split("?")[0]?.replace(/\/+$/, "");
+  return host ? `exp://${host}/--/auth/vk` : fallback;
+}

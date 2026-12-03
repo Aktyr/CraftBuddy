@@ -3,6 +3,7 @@ import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import { Platform } from "react-native";
 import { BeerType, GlassId, TasteTag } from "../types";
+import { nativeAuthReturnUrl } from "./authRedirect";
 
 const TOKENS_KEY = "craftbuddy-auth-tokens";
 
@@ -252,7 +253,13 @@ export function authReturnUrl(platform: "native" | "web"): string | undefined {
     return new URL(`${webBasePath()}auth/callback`, window.location.origin).toString();
   }
 
-  return Linking.createURL("auth/vk");
+  // В Expo Go приложение живёт внутри клиента Expo: нужен его exp-адрес,
+  // а не схема craftbuddy из app.json.
+  const expoGoHost = Constants.expoGoConfig?.developer
+    ? Constants.expoConfig?.hostUri
+    : undefined;
+
+  return nativeAuthReturnUrl(expoGoHost, Linking.createURL("auth/vk"));
 }
 
 export function startVk(platform: "native" | "web", returnUrl?: string) {
