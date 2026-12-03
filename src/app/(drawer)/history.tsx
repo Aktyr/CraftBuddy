@@ -11,7 +11,7 @@ import {
 import AppHeader from "../../components/AppHeader";
 import FilterModal from "../../components/FilterModal";
 import { useActiveCheckins } from "../../hooks/useActiveCheckins";
-import { calculateBac } from "../../lib/bac";
+import { calculateProjectedBac } from "../../lib/bac";
 import { getBeerAccent } from "../../lib/beerColor";
 import { getCheckinBlockReason } from "../../lib/companion";
 import { TYPE_LABELS } from "../../lib/constants";
@@ -146,7 +146,7 @@ export default function HistoryScreen() {
   }, [sorted, searchQuery]);
 
   const bac = useMemo(
-    () => (profile ? calculateBac(activeCheckins, profile, now) : 0),
+    () => (profile ? calculateProjectedBac(activeCheckins, profile, now) : 0),
     [activeCheckins, profile, now],
   );
 

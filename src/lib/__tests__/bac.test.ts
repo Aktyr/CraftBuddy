@@ -1,5 +1,5 @@
 import { Checkin, UserProfile } from "../../types";
-import { calculateBac } from "../bac";
+import { calculateBac, calculateProjectedBac } from "../bac";
 
 const profile: UserProfile = {
   weightKg: 70,
@@ -91,5 +91,33 @@ describe("calculateBac", () => {
 
     expect(before).toBeGreaterThan(0);
     expect(after).toBeCloseTo(before, 12);
+  });
+});
+
+describe("calculateProjectedBac", () => {
+  it("учитывает свежую дозу сразу, без задержки всасывания", () => {
+    const fresh = makeCheckin(500, 8, 0);
+    const now = fresh.timestamp;
+
+    expect(calculateBac([fresh], profile, now)).toBe(0);
+    expect(calculateProjectedBac([fresh], profile, now)).toBeGreaterThan(0.5);
+  });
+
+  it("суммирует вклады всех доз", () => {
+    const now = Date.now();
+    const first = makeCheckin(500, 5, 60);
+    const second = makeCheckin(500, 5, 60);
+
+    const combined = calculateProjectedBac([first, second], profile, now);
+    const single = calculateProjectedBac([first], profile, now);
+
+    expect(combined).toBeCloseTo(single * 2, 10);
+  });
+
+  it("не учитывает чекин из будущего", () => {
+    const now = Date.now();
+    expect(calculateProjectedBac([makeCheckin(500, 5, -60)], profile, now)).toBe(
+      0,
+    );
   });
 });

@@ -98,6 +98,31 @@ export function calculateBac(
 }
 
 /**
+ * Суммарный BAC с учётом каждой дозы сразу после чекина.
+ *
+ * Именно это значение видит пользователь и именно оно задаёт уровень в бокале:
+ * после добавления пива цифра поднимается мгновенно, а не растёт 45 минут.
+ * Кривая всасывания остаётся только для превентивного прогноза
+ * ({@link calculatePeakBac}).
+ *
+ * @param checkins История чекинов
+ * @param profile Параметры пользователя (вес, пол)
+ * @param now Текущее время в миллисекундах
+ * @returns Суммарный учтённый BAC в промилле
+ */
+export function calculateProjectedBac(
+  checkins: Checkin[],
+  profile: UserProfile,
+  now: number = Date.now(),
+): number {
+  return checkins.reduce(
+    (total, checkin) =>
+      total + calculateCheckinProjectedBac(checkin, profile, now),
+    0,
+  );
+}
+
+/**
  * Рассчитывает прогнозируемый пик BAC в ближайшие 2 часа.
  * Используется для мгновенного заполнения стакана при чекине.
  */

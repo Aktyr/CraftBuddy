@@ -23,8 +23,11 @@ import { CompanionState } from "../types";
 /** SVG-группа, у которой можно анимировать `transform` из Reanimated. */
 const AnimatedG = Animated.createAnimatedComponent(G);
 
-/** Кадр подобран по границам рисунка: справа больше нет пустого поля. */
-const VIEWBOX = { x: -16, y: -16, width: 590, height: 820 };
+/**
+ * Кадр с запасом под анимацию: голова наклоняется и уши выходят за прежние
+ * границы рисунка. Без запаса SVG обрезал верх и правый край во время наливания.
+ */
+const VIEWBOX = { x: -50, y: -45, width: 670, height: 841 };
 const RATIO = VIEWBOX.height / VIEWBOX.width;
 
 /**
@@ -209,7 +212,7 @@ export default function CompanionCat({
       const pourTiming = { duration: 260, easing: Easing.inOut(Easing.quad) };
       tailSwing.value = withRepeat(withTiming(24, pourTiming), -1, true);
       armSwing.value = withRepeat(withTiming(18, pourTiming), -1, true);
-      headTilt.value = withRepeat(withTiming(-6, pourTiming), -1, true);
+      headTilt.value = withRepeat(withTiming(-8, pourTiming), -1, true);
       bob.value = withRepeat(
         withSequence(
           withTiming(-7, { duration: 140, easing: Easing.out(Easing.quad) }),
@@ -391,6 +394,8 @@ export default function CompanionCat({
     : pouring
       ? Math.max(expression.eyeOpen, 1.1)
       : expression.eyeOpen;
+  // Бокал стоит слева, поэтому зрачки смещаются в его сторону.
+  const pupilShift = pouring ? -7 : expression.pupilShift;
 
   return (
     <Animated.View
@@ -456,14 +461,14 @@ export default function CompanionCat({
             cx={EYES.left.cx}
             cy={EYES.left.cy}
             open={eyeOpen}
-            shift={expression.pupilShift}
+            shift={pupilShift}
             palette={palette}
           />
           <Eye
             cx={EYES.right.cx}
             cy={EYES.right.cy}
             open={eyeOpen}
-            shift={expression.pupilShift}
+            shift={pupilShift}
             palette={palette}
           />
 

@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import TasteChips from "../components/TasteChips";
 import { useActiveCheckins } from "../hooks/useActiveCheckins";
-import { calculateBac } from "../lib/bac";
+import { calculateProjectedBac } from "../lib/bac";
 import { getBeerAccent } from "../lib/beerColor";
 import { getCheckinBlockReason } from "../lib/companion";
 import {
@@ -95,7 +95,7 @@ export default function CheckinScreen() {
 
   if (profile && !editingCheckin) {
     const now = Date.now();
-    const bac = calculateBac(activeCheckins, profile, now);
+    const bac = calculateProjectedBac(activeCheckins, profile, now);
     const blockReason = getCheckinBlockReason(
       bac,
       lastWaterAt,

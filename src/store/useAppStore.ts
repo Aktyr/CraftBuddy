@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 import { create } from "zustand";
 import { createJSONStorage, persist, StateStorage } from "zustand/middleware";
 import { getUnlockedAchievements } from "../lib/achievements";
-import { calculateBac } from "../lib/bac";
+import { calculateProjectedBac } from "../lib/bac";
 import { findBeerByBarcode } from "../lib/beers";
 import { getCheckinBlockReason } from "../lib/companion";
 import {
@@ -99,7 +99,11 @@ export const useAppStore = create<AppState>()(
             ? state.checkins.filter((c) => c.timestamp >= state.lastBacReset!)
             : state.checkins;
         const blockReason = getCheckinBlockReason(
-          calculateBac(activeCheckins, state.profile, checkin.timestamp),
+          calculateProjectedBac(
+            activeCheckins,
+            state.profile,
+            checkin.timestamp,
+          ),
           state.lastWaterAt,
           checkin.timestamp,
           activeCheckins,

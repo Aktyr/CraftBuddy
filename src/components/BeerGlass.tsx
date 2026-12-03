@@ -30,42 +30,34 @@ const LEVEL_DURATION_MS = 900;
 const OVERLAP_PX = 3;
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-const AnimatedG = Animated.createAnimatedComponent(G);
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /** Пена на поверхности пива. */
-const FOAM_COLOR = "#FFF8E7";
-const FOAM_HEIGHT = 7;
+const FOAM_COLOR = "#FFFFFF";
+/** Высота полосы пены в единицах viewBox: на маленьком бокале пена должна читаться. */
+const FOAM_HEIGHT = 13;
 /** Полный подъём пузырька от дна до поверхности. */
-const BUBBLE_RISE_MS = 3400;
+const BUBBLE_RISE_MS = 2600;
 
 /** Пузырьки в пиве: phase разводит их по времени, чтобы они не всплывали синхронно. */
 const BUBBLES = [
-  { cx: 36, radius: 2.2, phase: 0 },
-  { cx: 48, radius: 1.5, phase: 0.24 },
-  { cx: 58, radius: 2.6, phase: 0.42 },
-  { cx: 42, radius: 1.3, phase: 0.61 },
-  { cx: 54, radius: 1.9, phase: 0.83 },
+  { cx: 42, radius: 2.1, phase: 0 },
+  { cx: 52, radius: 1.4, phase: 0.16 },
+  { cx: 58, radius: 2.5, phase: 0.33 },
+  { cx: 46, radius: 1.2, phase: 0.49 },
+  { cx: 55, radius: 1.8, phase: 0.66 },
+  { cx: 49, radius: 1.5, phase: 0.82 },
 ];
 
-/** Кружки пены в координатах относительно поверхности жидкости. */
-const FOAM_BUMPS = [
-  { cx: 6, cy: -1, radius: 5 },
-  { cx: 19, cy: -3, radius: 6 },
-  { cx: 33, cy: -1.5, radius: 5 },
-  { cx: 47, cy: -4, radius: 6.5 },
-  { cx: 61, cy: -2, radius: 5.5 },
-  { cx: 75, cy: -4, radius: 6 },
-  { cx: 89, cy: -1.5, radius: 5 },
-];
-
-/** Нижняя кромка пены: кружки свисают в пиво и делают край неровным. */
-const FOAM_DRIPS = [
-  { cx: 14, cy: 5, radius: 2.5 },
-  { cx: 30, cy: 4.5, radius: 2 },
-  { cx: 52, cy: 5.5, radius: 3 },
-  { cx: 68, cy: 4.5, radius: 2.2 },
-  { cx: 84, cy: 5, radius: 2.6 },
-];
+/**
+ * Силуэт пены: волнистая верхняя кромка, ровная полоса и свисающие капли.
+ * Путь задан относительно точки (0, 0) на поверхности, поэтому его достаточно
+ * сдвинуть по вертикали, подставив верхнюю координату в `M`.
+ */
+const FOAM_SHAPE =
+  "q 10 -6 20 0 q 10 -6 20 0 q 10 -6 20 0 q 10 -6 20 0 q 10 -6 20 0 " +
+  `v ${FOAM_HEIGHT} ` +
+  "q -10 4 -20 0 q -10 4 -20 0 q -10 4 -20 0 q -10 4 -20 0 q -10 4 -20 0 z";
 
 interface LayerGeometry {
   id: string;
@@ -144,44 +136,32 @@ function LiquidRect({
 }
 
 /**
- * Пена следует за уровнем жидкости: группа целиком сдвигается к поверхности.
- * Так пена не отстаёт от слоёв при наливании и выветривании.
+ * Пена следует за уровнем жидкости.
+ *
+ * Путь пены собирается из `M 0 <top>` и статичного силуэта: так двигается один
+ * SVG-атрибут `d`, а не `transform` группы. Анимированный `transform` на
+ * `<g>` в react-native-svg не обновляется в вебе, из-за чего пена оставалась
+ * за краем бокала и была не видна.
  */
 function Foam({ fillLevel }: { fillLevel: SharedValue<number> }) {
-  const animatedProps = useAnimatedProps(() => ({
-    transform: `translate(0, ${GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value})`,
-    opacity: fillLevel.value > 0.5 ? 1 : 0,
-  }));
+  const animatedProps = useAnimatedProps(() => {
+    const surface = GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value;
+    // Верхнюю кромку не выпускаем за горлышко: при полном бокале лишняя
+    // высота обрезается клипом, а пена всё равно перекрывает поверхность.
+    const top = Math.max(GLASS_TOP - 1, surface - 1);
+
+    return {
+      d: `M 0 ${top} ${FOAM_SHAPE}`,
+      opacity: fillLevel.value > 1 ? 1 : 0,
+    };
+  });
 
   return (
-    <AnimatedG animatedProps={animatedProps}>
-      <Rect
-        x={0}
-        y={-2}
-        width={VIEWBOX_WIDTH}
-        height={FOAM_HEIGHT}
-        rx={3}
-        fill={FOAM_COLOR}
-      />
-      {FOAM_DRIPS.map((drip) => (
-        <Circle
-          key={`drip-${drip.cx}`}
-          cx={drip.cx}
-          cy={drip.cy}
-          r={drip.radius}
-          fill={FOAM_COLOR}
-        />
-      ))}
-      {FOAM_BUMPS.map((bump) => (
-        <Circle
-          key={`${bump.cx}-${bump.cy}`}
-          cx={bump.cx}
-          cy={bump.cy}
-          r={bump.radius}
-          fill={FOAM_COLOR}
-        />
-      ))}
-    </AnimatedG>
+    <AnimatedPath
+      d={`M 0 ${GLASS_TOP} ${FOAM_SHAPE}`}
+      fill={FOAM_COLOR}
+      animatedProps={animatedProps}
+    />
   );
 }
 
@@ -198,14 +178,19 @@ interface BubbleProps {
 function Bubble({ cx, radius, phase, fillLevel, progress }: BubbleProps) {
   const animatedProps = useAnimatedProps(() => {
     const surface = GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value;
-    const floor = GLASS_TOP + GLASS_INNER_HEIGHT - 8;
-    const travel = Math.max(0, floor - surface - 10);
+    const floor = GLASS_TOP + GLASS_INNER_HEIGHT - 6;
+    // Доводим пузырёк до самой пены: раньше он останавливался за 10 единиц
+    // до поверхности и выглядел «застрявшим» у верха.
+    const ceiling = surface + 1;
+    const travel = Math.max(0, floor - ceiling);
     const t = (progress.value + phase) % 1;
-    const fade = t > 0.8 ? Math.max(0, (1 - t) / 0.2) : 1;
+    // Мягко появляется у дна и быстро гаснет в последние 12% подъёма.
+    const fadeIn = Math.min(1, t / 0.08);
+    const fadeOut = t > 0.88 ? Math.max(0, (1 - t) / 0.12) : 1;
 
     return {
       cy: floor - travel * t,
-      opacity: fillLevel.value > 10 ? 0.6 * fade : 0,
+      opacity: fillLevel.value > 12 ? 0.55 * Math.min(fadeIn, fadeOut) : 0,
     };
   });
 

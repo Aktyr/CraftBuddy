@@ -10,7 +10,7 @@ import Companion from "../../components/Companion";
 import QrIcon from "../../components/icons/QrIcon";
 import { useActiveCheckins } from "../../hooks/useActiveCheckins";
 import { useLiquidLayers } from "../../hooks/useLiquidLayers";
-import { calculateBac, calculatePeakBac } from "../../lib/bac";
+import { calculatePeakBac, calculateProjectedBac } from "../../lib/bac";
 import {
   getCheckinBlockReason,
   getCompanionState,
@@ -64,7 +64,9 @@ export default function Home() {
 
   if (!profile) return null;
 
-  const bac = calculateBac(activeCheckins, profile, now);
+  // Пользователь видит BAC сразу после выпитой дозы; прогноз пика остаётся
+  // на кривой всасывания и отвечает за превентивное предупреждение.
+  const bac = calculateProjectedBac(activeCheckins, profile, now);
   const peakBac = calculatePeakBac(activeCheckins, profile, now);
   const state = getCompanionState(bac, justLeveledUp, peakBac);
   const waterActive = isWaterActive(lastWaterAt, now);
@@ -93,7 +95,7 @@ export default function Home() {
         <View style={styles.hero}>
           <BeerGlass
             layers={liquidLayers}
-            size={120}
+            size={104}
             glassId={profile.preferredGlass}
             accessibilityLabel={`Бокал с ${liquidLayers.length} слоями пива`}
             onPourStateChange={setPouring}

@@ -50,8 +50,9 @@ export function getCompanionState(
 ): CompanionState {
   if (justLeveledUp) return "levelUp";
 
-  // Источник истины для состояний — прогноз, если он передан
-  const effectiveBac = peakBac ?? bac;
+  // Источник истины для состояний — максимум из текущего и прогнозного BAC:
+  // отображаемая доза не должна «отставать» от предупреждения.
+  const effectiveBac = Math.max(bac, peakBac ?? 0);
 
   if (effectiveBac > BAC_HARD_LIMIT) return "critical";
   if (effectiveBac > BAC_LIMIT) {

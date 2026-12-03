@@ -35,7 +35,7 @@ export default function Companion({
         <Text style={styles.text}>{message}</Text>
         <View style={styles.bubbleTail} />
       </View>
-      <CompanionCat state={state} skin={skin} size={96} pouring={pouring} />
+      <CompanionCat state={state} skin={skin} size={168} pouring={pouring} />
     </View>
   );
 }
