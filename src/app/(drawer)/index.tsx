@@ -46,6 +46,13 @@ export default function Home() {
     }, []),
   );
 
+  // Новый чекин приходит позже снимка `now`, и доза считалась бы «из будущего».
+  // Пересчитываем время сразу, чтобы BAC и уровень в бокале поднимались без
+  // пятисекундной задержки.
+  useEffect(() => {
+    setNow(Date.now());
+  }, [activeCheckins]);
+
   useEffect(() => {
     const currentLevel = Math.floor(xp / LEVEL_XP);
     if (currentLevel > prevLevelRef.current) {

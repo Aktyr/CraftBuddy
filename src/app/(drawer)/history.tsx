@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
   Pressable,
@@ -68,6 +68,12 @@ export default function HistoryScreen() {
       return () => clearInterval(t);
     }, []),
   );
+
+  // После нового чекина снимок `now` устарел: без пересчёта свежая доза
+  // считалась бы «из будущего» и BAC не поднимался бы сразу.
+  useEffect(() => {
+    setNow(Date.now());
+  }, [activeCheckins]);
 
   const stats = useMemo(() => computeStats(checkins), [checkins]);
 
