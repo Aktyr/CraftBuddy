@@ -15,15 +15,6 @@ export const PREVENTIVE_THRESHOLD = 0.7;
 export const MAX_VOLUME_ML = 2000;
 export const MAX_ABV_PERCENT = 60;
 
-/** Окно графика BAC: 24 часа назад от текущего момента */
-export const CHART_WINDOW_BACK_MS = 24 * 60 * 60 * 1000;
-/** Окно графика BAC: 4 часа вперёд от текущего момента */
-export const CHART_WINDOW_FORWARD_MS = 4 * 60 * 60 * 1000;
-/** Максимальное число точек на графике — защита от деградации производительности */
-export const CHART_MAX_POINTS = 200;
-/** Базовый шаг дискретизации графика (2 минуты) */
-export const CHART_BASE_STEP_MS = 2 * 60 * 1000;
-
 export const BEER_TYPES: BeerType[] = [
   "light",
   "wheat",
