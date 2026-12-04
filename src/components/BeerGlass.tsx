@@ -147,7 +147,7 @@ function LiquidRect({
 }
 
 /**
- * Пена следует за уровнем жидкости.
+ * Пена у поверхности пива для неполного бокала.
  *
  * Путь пены собирается из `M 0 <top>` и статичного силуэта: так двигается один
  * SVG-атрибут `d`, а не `transform` группы. Анимированный `transform` на
@@ -157,14 +157,10 @@ function LiquidRect({
 function Foam({ fillLevel }: { fillLevel: SharedValue<number> }) {
   const animatedProps = useAnimatedProps(() => {
     const surface = GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value;
-    // Полный бокал даёт высокую шапку: пена законно вспухает над краем.
-    // До 60% уровня она остаётся плоской, дальше шапка растёт до восьми единиц.
-    const fullness = Math.min(1, fillLevel.value / GLASS_INNER_HEIGHT);
-    const crown = 8 * Math.max(0, (fullness - 0.6) / 0.4);
-    const top = surface - FOAM_HEIGHT - crown;
     // Низ пены заходит на две единицы в пиво: между пеной и жидкостью
     // не должно быть светлой щели.
-    const height = FOAM_HEIGHT + crown + 2;
+    const top = surface - FOAM_HEIGHT;
+    const height = FOAM_HEIGHT + 2;
 
     return {
       d: `M 0 ${top} ${FOAM_TOP_WAVES} v ${height} ${FOAM_BOTTOM_WAVES} z`,
@@ -181,6 +177,81 @@ function Foam({ fillLevel }: { fillLevel: SharedValue<number> }) {
       stroke={FOAM_EDGE_COLOR}
       strokeWidth={1.8}
       strokeLinejoin="round"
+      animatedProps={animatedProps}
+    />
+  );
+}
+
+interface FoamHeadProps {
+  fillLevel: SharedValue<number>;
+  /** Левый и правый край горлышка. */
+  left: number;
+  right: number;
+}
+
+/**
+ * Шапка пены над горлышком полного бокала.
+ *
+ * У пены собственный силуэт, а не обрезка прямоугольником: только так её
+ * боковые контуры остаются видимыми. Шапка шире горлышка и нависает над
+ * краем; верхняя кромка волнистая, нижняя свисает каплями в пиво.
+ */
+function FoamHead({ fillLevel, left, right }: FoamHeadProps) {
+  const width = right - left;
+  const mid = (left + right) / 2;
+  // Верхняя кромка шапки: четыре мягких бугра.
+  const topWaveWidth = width * 0.8;
+  const topStep = topWaveWidth / 4;
+  const topWaves = Array.from(
+    { length: 4 },
+    () => `q ${topStep / 2} -5 ${topStep} 0`,
+  ).join(" ");
+  // Нижняя кромка: капли, свисающие в пиво.
+  const bottomStep = width / 4;
+  const bottomWaves = Array.from(
+    { length: 4 },
+    () => `q -${bottomStep / 2} 4 -${bottomStep} 0`,
+  ).join(" ");
+
+  const animatedProps = useAnimatedProps(() => {
+    const surface = GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value;
+    const fullness = Math.min(1, fillLevel.value / GLASS_INNER_HEIGHT);
+    const crown = 8 * Math.max(0, (fullness - 0.6) / 0.4);
+    const top = surface - FOAM_HEIGHT - crown;
+    const bottom = surface + 2;
+    // Шапка нависает над горлышком тем сильнее, чем полнее бокал.
+    const over = 5 * (crown / 8);
+    const headLeft = left - over;
+    const headRight = right + over;
+    const topLeft = mid - topWaveWidth / 2;
+
+    return {
+      d:
+        `M ${left} ${bottom} L ${left} ${surface} ` +
+        `C ${headLeft} ${surface - 4}, ${headLeft} ${top + 8}, ${topLeft} ${top + 2} ` +
+        `${topWaves} ` +
+        `C ${headRight} ${top + 8}, ${headRight} ${surface - 4}, ${right} ${surface} ` +
+        `L ${right} ${bottom} ${bottomWaves} z`,
+      // Шапка проявляется, когда поверхность подходит к горлышку: при
+      // неполном бокале её силуэт не должен висеть внутри стекла.
+      opacity: Math.max(0, Math.min(1, (GLASS_TOP + 8 - surface) / 8)),
+    };
+  });
+
+  return (
+    <AnimatedPath
+      d={`M ${left} ${GLASS_TOP + 2} L ${left} ${GLASS_TOP} C ${left} ${
+        GLASS_TOP - 4
+      }, ${left} ${GLASS_TOP - 5}, ${mid} ${GLASS_TOP - 5} C ${right} ${
+        GLASS_TOP - 5
+      }, ${right} ${GLASS_TOP - 4}, ${right} ${GLASS_TOP} L ${right} ${
+        GLASS_TOP + 2
+      } z`}
+      fill={FOAM_COLOR}
+      stroke={FOAM_EDGE_COLOR}
+      strokeWidth={1.8}
+      strokeLinejoin="round"
+      opacity={0}
       animatedProps={animatedProps}
     />
   );
@@ -269,18 +340,6 @@ export default function BeerGlass({
   // клип на нативной стороне, поэтому делаем его уникальным для инстанса.
   const instanceId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const clipId = `glassClip-${glassId}-${instanceId}`;
-  // Пена не режется контуром бокала: у полного бокала она поднимается над
-  // горлышком. Объединение контура и купола над краем даёт пене выйти наружу,
-  // но не расплескаться в стороны.
-  const foamClipId = `${clipId}-foam`;
-  const mouthMid = (shape.mouth.left + shape.mouth.right) / 2;
-  // Купол уходит выше кадра: он скругляет плечи пены, но не срезает её
-  // волнистую верхнюю кромку.
-  const crownTop = VIEWBOX_TOP - 2;
-  const foamDome =
-    `M ${shape.mouth.left} ${GLASS_TOP} ` +
-    `Q ${shape.mouth.left} ${crownTop} ${mouthMid} ${crownTop} ` +
-    `Q ${shape.mouth.right} ${crownTop} ${shape.mouth.right} ${GLASS_TOP} Z`;
 
   useFocusEffect(
     useCallback(() => {
@@ -371,10 +430,6 @@ export default function BeerGlass({
           <ClipPath id={clipId}>
             <Path d={shape.outline} />
           </ClipPath>
-          <ClipPath id={foamClipId}>
-            <Path d={shape.outline} />
-            <Path d={foamDome} />
-          </ClipPath>
         </Defs>
         <G clipPath={`url(#${clipId})`}>
           {layerData.map((data) => (
@@ -396,6 +451,7 @@ export default function BeerGlass({
               progress={bubbleProgress}
             />
           ))}
+          <Foam fillLevel={fillLevel} />
         </G>
         <Path d={outsideGlass} fill={backgroundColor} fillRule="evenodd" />
         <Path
@@ -423,11 +479,14 @@ export default function BeerGlass({
           opacity="0.4"
           strokeLinecap="round"
         />
-        {/* Пена рисуется поверх фона и обводки: иначе заливка «вне бокала»
-            закрывала шапку над горлышком и бокал выглядел запаянным. */}
-        <G clipPath={`url(#${foamClipId})`}>
-          <Foam fillLevel={fillLevel} />
-        </G>
+        {/* Шапка рисуется поверх фона и обводки: у полного бокала она
+            поднимается над горлышком. Собственный силуэт (а не клип) нужен,
+            чтобы её боковые контуры не пропадали. */}
+        <FoamHead
+          fillLevel={fillLevel}
+          left={shape.mouth.left}
+          right={shape.mouth.right}
+        />
       </Svg>
     </View>
   );
