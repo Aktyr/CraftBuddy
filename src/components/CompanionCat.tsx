@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
   cancelAnimation,
@@ -20,7 +20,7 @@ import {
 } from "../lib/companionVisual";
 import { CompanionState } from "../types";
 
-/** SVG-группа, у которой можно анимировать `transform` из Reanimated. */
+/** SVG-группа, у которой можно анимировать матрицу из Reanimated. */
 const AnimatedG = Animated.createAnimatedComponent(G);
 
 /**
@@ -28,18 +28,16 @@ const AnimatedG = Animated.createAnimatedComponent(G);
  * границы рисунка. Без запаса SVG обрезал верх и правый край во время наливания.
  */
 const VIEWBOX = { x: -50, y: -45, width: 670, height: 841 };
+/** Матрица SVG `matrix(a b c d e f)` из шести чисел. */
+type SvgMatrix = [number, number, number, number, number, number];
+
 /**
  * Матрица поворота вокруг точки (cx, cy) в формате SVG `matrix(a b c d e f)`.
  *
  * Reanimated на нативе умеет разбирать только `rotate(angle)` без центра,
- * поэтому центр поворота закладываем в матрицу сами. Массив из шести чисел
- * одинаково понимают и нативный `G.setNativeProps`, и веб-сборка.
+ * поэтому центр поворота закладываем в матрицу сами.
  */
-function rotateMatrix(
-  angleDeg: number,
-  cx: number,
-  cy: number,
-): [number, number, number, number, number, number] {
+function rotateMatrix(angleDeg: number, cx: number, cy: number): SvgMatrix {
   "worklet";
   const rad = (angleDeg * Math.PI) / 180;
   const cos = Math.cos(rad);
@@ -52,6 +50,21 @@ function rotateMatrix(
     cx - cx * cos + cy * sin,
     cy - cx * sin - cy * cos,
   ];
+}
+
+/**
+ * На нативе Reanimated пишет анимированные пропсы прямо в `RNSVGGroup`,
+ * где матрица называется `matrix`. На вебе тот же массив чисел принимает
+ * `transform` и превращает его в CSS `matrix(...)`.
+ */
+const IS_WEB = Platform.OS === "web";
+
+function svgMatrixProps(matrix: SvgMatrix): {
+  transform?: SvgMatrix;
+  matrix?: SvgMatrix;
+} {
+  "worklet";
+  return IS_WEB ? { transform: matrix } : { matrix };
 }
 
 const RATIO = VIEWBOX.height / VIEWBOX.width;
@@ -403,29 +416,27 @@ export default function CompanionCat({
   // SVG-группы не принимают useAnimatedStyle: анимируем матрицу трансформации.
   // Строку `rotate(angle,cx,cy)` Reanimated на нативе не умеет разбирать
   // (только один аргумент), поэтому центр поворота закладываем в матрицу.
-  const tailProps = useAnimatedProps(() => ({
-    transform: rotateMatrix(tailSwing.value, 772, 665),
-  }));
-  const leftArmProps = useAnimatedProps(() => ({
-    transform: rotateMatrix(-14 + armSwing.value, 854.6, 499.1),
-  }));
-  const rightArmProps = useAnimatedProps(() => ({
-    transform: rotateMatrix(14 - armSwing.value, 863.6, 499.1),
-  }));
+  const tailProps = useAnimatedProps(() =>
+    svgMatrixProps(rotateMatrix(tailSwing.value, 772, 665)),
+  );
+  const leftArmProps = useAnimatedProps(() =>
+    svgMatrixProps(rotateMatrix(-14 + armSwing.value, 854.6, 499.1)),
+  );
+  const rightArmProps = useAnimatedProps(() =>
+    svgMatrixProps(rotateMatrix(14 - armSwing.value, 863.6, 499.1)),
+  );
   const headProps = useAnimatedProps(() => {
     // Голова дополнительно сдвинута: translate(-4239.1282, -1224.9691)
     // применяется после поворота вокруг (4520, 1980).
     const m = rotateMatrix(headTilt.value, 4520, 1980);
-    return {
-      transform: [
-        m[0],
-        m[1],
-        m[2],
-        m[3],
-        m[4] - 4239.1282,
-        m[5] - 1224.9691,
-      ] as [number, number, number, number, number, number],
-    };
+    return svgMatrixProps([
+      m[0],
+      m[1],
+      m[2],
+      m[3],
+      m[4] - 4239.1282,
+      m[5] - 1224.9691,
+    ]);
   });
 
   // Во время наливания глаза широко открыты: кот следит за уровнем пива.
