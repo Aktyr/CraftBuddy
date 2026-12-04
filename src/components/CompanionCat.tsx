@@ -374,18 +374,31 @@ export default function CompanionCat({
     ],
   }));
 
-  // SVG-группы не принимают useAnimatedStyle: их transform задаётся строкой.
+  // SVG-группы не принимают useAnimatedStyle: анимируем отдельные пропсы
+  // трансформации. Строку `rotate(angle,cx,cy)` Reanimated на нативе не умеет
+  // разбирать (только один аргумент), поэтому поворот задаётся через
+  // `rotation` + `originX/originY` — это тот же поворот вокруг точки.
   const tailProps = useAnimatedProps(() => ({
-    transform: `rotate(${tailSwing.value},772,665)`,
+    rotation: tailSwing.value,
+    originX: 772,
+    originY: 665,
   }));
   const leftArmProps = useAnimatedProps(() => ({
-    transform: `rotate(${-14 + armSwing.value},854.6,499.1)`,
+    rotation: -14 + armSwing.value,
+    originX: 854.6,
+    originY: 499.1,
   }));
   const rightArmProps = useAnimatedProps(() => ({
-    transform: `rotate(${14 - armSwing.value},863.6,499.1)`,
+    rotation: 14 - armSwing.value,
+    originX: 863.6,
+    originY: 499.1,
   }));
   const headProps = useAnimatedProps(() => ({
-    transform: `translate(-4239.1282,-1224.9691) rotate(${headTilt.value},4520,1980)`,
+    translateX: -4239.1282,
+    translateY: -1224.9691,
+    rotation: headTilt.value,
+    originX: 4520,
+    originY: 1980,
   }));
 
   // Во время наливания глаза широко открыты: кот следит за уровнем пива.
