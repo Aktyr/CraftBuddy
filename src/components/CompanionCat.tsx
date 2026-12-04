@@ -28,6 +28,32 @@ const AnimatedG = Animated.createAnimatedComponent(G);
  * границы рисунка. Без запаса SVG обрезал верх и правый край во время наливания.
  */
 const VIEWBOX = { x: -50, y: -45, width: 670, height: 841 };
+/**
+ * Матрица поворота вокруг точки (cx, cy) в формате SVG `matrix(a b c d e f)`.
+ *
+ * Reanimated на нативе умеет разбирать только `rotate(angle)` без центра,
+ * поэтому центр поворота закладываем в матрицу сами. Массив из шести чисел
+ * одинаково понимают и нативный `G.setNativeProps`, и веб-сборка.
+ */
+function rotateMatrix(
+  angleDeg: number,
+  cx: number,
+  cy: number,
+): [number, number, number, number, number, number] {
+  "worklet";
+  const rad = (angleDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return [
+    cos,
+    sin,
+    -sin,
+    cos,
+    cx - cx * cos + cy * sin,
+    cy - cx * sin - cy * cos,
+  ];
+}
+
 const RATIO = VIEWBOX.height / VIEWBOX.width;
 
 /**
@@ -374,32 +400,33 @@ export default function CompanionCat({
     ],
   }));
 
-  // SVG-группы не принимают useAnimatedStyle: анимируем отдельные пропсы
-  // трансформации. Строку `rotate(angle,cx,cy)` Reanimated на нативе не умеет
-  // разбирать (только один аргумент), поэтому поворот задаётся через
-  // `rotation` + `originX/originY` — это тот же поворот вокруг точки.
+  // SVG-группы не принимают useAnimatedStyle: анимируем матрицу трансформации.
+  // Строку `rotate(angle,cx,cy)` Reanimated на нативе не умеет разбирать
+  // (только один аргумент), поэтому центр поворота закладываем в матрицу.
   const tailProps = useAnimatedProps(() => ({
-    rotation: tailSwing.value,
-    originX: 772,
-    originY: 665,
+    transform: rotateMatrix(tailSwing.value, 772, 665),
   }));
   const leftArmProps = useAnimatedProps(() => ({
-    rotation: -14 + armSwing.value,
-    originX: 854.6,
-    originY: 499.1,
+    transform: rotateMatrix(-14 + armSwing.value, 854.6, 499.1),
   }));
   const rightArmProps = useAnimatedProps(() => ({
-    rotation: 14 - armSwing.value,
-    originX: 863.6,
-    originY: 499.1,
+    transform: rotateMatrix(14 - armSwing.value, 863.6, 499.1),
   }));
-  const headProps = useAnimatedProps(() => ({
-    translateX: -4239.1282,
-    translateY: -1224.9691,
-    rotation: headTilt.value,
-    originX: 4520,
-    originY: 1980,
-  }));
+  const headProps = useAnimatedProps(() => {
+    // Голова дополнительно сдвинута: translate(-4239.1282, -1224.9691)
+    // применяется после поворота вокруг (4520, 1980).
+    const m = rotateMatrix(headTilt.value, 4520, 1980);
+    return {
+      transform: [
+        m[0],
+        m[1],
+        m[2],
+        m[3],
+        m[4] - 4239.1282,
+        m[5] - 1224.9691,
+      ] as [number, number, number, number, number, number],
+    };
+  });
 
   // Во время наливания глаза широко открыты: кот следит за уровнем пива.
   const eyeOpen = blink
