@@ -179,7 +179,10 @@ export default function CheckinScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         requestSync();
         if (params.returnTo === "home") {
-          router.replace("/");
+          // Возврат к уже смонтированному главному экрану: replace создавал
+          // второй экземпляр дровера, и каждый повтор чекина заново монтировал
+          // тяжёлый экран с котом и бокалом.
+          router.dismissTo("/");
         } else {
           router.back();
         }
