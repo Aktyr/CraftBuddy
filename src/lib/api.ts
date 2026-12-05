@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import Constants from "expo-constants";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Linking from "expo-linking";
 import { Platform } from "react-native";
 import { BeerType, GlassId, TasteTag } from "../types";
@@ -281,8 +281,11 @@ export function authReturnUrl(platform: "native" | "web"): string | undefined {
 
   // В Expo Go приложение живёт внутри клиента Expo: нужен его exp-адрес,
   // а не схема craftbuddy из app.json. `expoGoConfig` заполнен только в
-  // Expo Go; в dev-сборке его нет, и `Linking.createURL` отдаёт craftbuddy://.
-  const host = Constants.expoGoConfig
+  // Expo Go; `StoreClient` — запасной признак на случай пустого конфига.
+  const inExpoGo =
+    Constants.expoGoConfig != null ||
+    Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+  const host = inExpoGo
     ? expoGoHost(Constants.expoConfig?.hostUri, Constants.linkingUri)
     : undefined;
 
