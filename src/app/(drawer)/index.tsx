@@ -31,7 +31,11 @@ const LEVEL_UP_DISPLAY_MS = 2000;
 export default function Home() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
-  const { profile, xp, lastWaterAt, drinkWater, resetBac } = useAppStore();
+  const profile = useAppStore((s) => s.profile);
+  const xp = useAppStore((s) => s.xp);
+  const lastWaterAt = useAppStore((s) => s.lastWaterAt);
+  const drinkWater = useAppStore((s) => s.drinkWater);
+  const resetBac = useAppStore((s) => s.resetBac);
   const activeCheckins = useActiveCheckins();
   const [now, setNow] = useState(Date.now());
   const liquidLayers = useLiquidLayers(now);

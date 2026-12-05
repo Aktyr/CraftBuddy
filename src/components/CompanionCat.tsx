@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
@@ -200,6 +201,16 @@ export default function CompanionCat({
   const palette = COMPANION_SKINS[skin];
   const expression = getCompanionExpression(state);
   const reducedMotion = useReducedMotion();
+  // Экран остаётся смонтированным в стеке/дровере, поэтому на блюре
+  // анимации нужно останавливать: иначе кот продолжает грузить UI-поток
+  // и переходы по другим экранам начинают тормозить.
+  const [isFocused, setIsFocused] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setIsFocused(true);
+      return () => setIsFocused(false);
+    }, []),
+  );
   const [blink, setBlink] = useState(false);
 
   const bob = useSharedValue(0);
@@ -217,7 +228,7 @@ export default function CompanionCat({
     cancelAnimation(armSwing);
     cancelAnimation(headTilt);
 
-    if (reducedMotion) {
+    if (!isFocused || reducedMotion) {
       bob.value = 0;
       tilt.value = 0;
       scale.value = 1;
@@ -228,30 +239,45 @@ export default function CompanionCat({
     }
 
     // Конечности двигаются всегда: даже в ожидании кот дышит и машет хвостом.
+    // На нативе обновление SVG-матриц идёт через JS-поток и забирает время у
+    // обработки нажатий, поэтому там кот двигается корпусом, а конечности
+    // остаются в статичной позе. В вебе анимация дешёвая — оставляем её.
     const motion = LIMB_MOTION[state];
     const limbTiming = {
       duration: motion.duration,
       easing: Easing.inOut(Easing.sin),
     };
-    tailSwing.value = withRepeat(
-      withTiming(motion.tail, limbTiming),
-      -1,
-      true,
-    );
-    armSwing.value = withRepeat(withTiming(motion.arm, limbTiming), -1, true);
-    headTilt.value = withRepeat(
-      withTiming(motion.head, limbTiming),
-      -1,
-      true,
-    );
+    if (IS_WEB) {
+      tailSwing.value = withRepeat(
+        withTiming(motion.tail, limbTiming),
+        -1,
+        true,
+      );
+      armSwing.value = withRepeat(
+        withTiming(motion.arm, limbTiming),
+        -1,
+        true,
+      );
+      headTilt.value = withRepeat(
+        withTiming(motion.head, limbTiming),
+        -1,
+        true,
+      );
+    } else {
+      tailSwing.value = 0;
+      armSwing.value = 0;
+      headTilt.value = 0;
+    }
 
     // Во время наливания кот наклоняется к бокалу и двигается заметно
     // быстрее: это отдельный режим, который перекрывает движение состояния.
     if (pouring) {
       const pourTiming = { duration: 260, easing: Easing.inOut(Easing.quad) };
-      tailSwing.value = withRepeat(withTiming(24, pourTiming), -1, true);
-      armSwing.value = withRepeat(withTiming(18, pourTiming), -1, true);
-      headTilt.value = withRepeat(withTiming(-8, pourTiming), -1, true);
+      if (IS_WEB) {
+        tailSwing.value = withRepeat(withTiming(24, pourTiming), -1, true);
+        armSwing.value = withRepeat(withTiming(18, pourTiming), -1, true);
+        headTilt.value = withRepeat(withTiming(-8, pourTiming), -1, true);
+      }
       bob.value = withRepeat(
         withSequence(
           withTiming(-7, { duration: 140, easing: Easing.out(Easing.quad) }),
@@ -368,6 +394,7 @@ export default function CompanionCat({
     armSwing,
     bob,
     headTilt,
+    isFocused,
     pouring,
     reducedMotion,
     scale,
@@ -377,7 +404,7 @@ export default function CompanionCat({
   ]);
 
   useEffect(() => {
-    if (reducedMotion) {
+    if (!isFocused || reducedMotion) {
       setBlink(false);
       return;
     }
@@ -403,7 +430,7 @@ export default function CompanionCat({
       clearTimeout(openTimer);
       if (closeTimer) clearTimeout(closeTimer);
     };
-  }, [reducedMotion, state]);
+  }, [isFocused, reducedMotion, state]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [

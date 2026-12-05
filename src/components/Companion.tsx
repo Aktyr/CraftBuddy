@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CompanionSkin } from "../lib/companionVisual";
 import { colors } from "../lib/theme";
@@ -22,7 +23,7 @@ interface Props {
   pouring?: boolean;
 }
 
-export default function Companion({
+export default memo(function Companion({
   state,
   skin = "classic",
   pouring = false,
@@ -38,7 +39,7 @@ export default function Companion({
       <CompanionCat state={state} skin={skin} size={168} pouring={pouring} />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

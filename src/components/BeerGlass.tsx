@@ -1,6 +1,6 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -17,6 +17,8 @@ import { getGlassShape } from "../lib/glassShapes";
 import { colors } from "../lib/theme";
 import { GlassId } from "../types";
 import { LiquidLayer } from "../types/LiquidLayer";
+
+const IS_WEB = Platform.OS === "web";
 
 const VIEWBOX_WIDTH = 100;
 /** Сверху оставляем место, чтобы пена могла подняться над краем бокала. */
@@ -412,7 +414,10 @@ export default function BeerGlass({
     : 0;
 
   useEffect(() => {
-    if (reducedMotion) {
+    // На нативе обновление SVG-пропсов идёт через JS-поток, поэтому
+    // бесконечная анимация пузырьков конкурирует с обработкой нажатий.
+    // Оставляем её только в вебе, где это стоит дёшево.
+    if (!IS_WEB || !isFocused || reducedMotion) {
       cancelAnimation(bubbleProgress);
       bubbleProgress.value = 0.45;
       return;
@@ -424,7 +429,7 @@ export default function BeerGlass({
       false,
     );
     return () => cancelAnimation(bubbleProgress);
-  }, [bubbleProgress, reducedMotion]);
+  }, [bubbleProgress, isFocused, reducedMotion]);
 
   useEffect(() => {
     if (!isFocused) {
@@ -494,16 +499,17 @@ export default function BeerGlass({
               fillLevel={fillLevel}
             />
           ))}
-          {BUBBLES.map((bubble) => (
-            <Bubble
-              key={bubble.cx}
-              cx={bubble.cx}
-              radius={bubble.radius}
-              phase={bubble.phase}
-              fillLevel={fillLevel}
-              progress={bubbleProgress}
-            />
-          ))}
+          {IS_WEB &&
+            BUBBLES.map((bubble) => (
+              <Bubble
+                key={bubble.cx}
+                cx={bubble.cx}
+                radius={bubble.radius}
+                phase={bubble.phase}
+                fillLevel={fillLevel}
+                progress={bubbleProgress}
+              />
+            ))}
           <Foam fillLevel={fillLevel} />
         </G>
         <Path d={outsideGlass} fill={backgroundColor} fillRule="evenodd" />
