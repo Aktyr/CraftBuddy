@@ -90,6 +90,13 @@ function resolveApiUrl(): string {
 
 export const API_URL = resolveApiUrl();
 
+/**
+ * Предел ожидания ответа API. Без него недоступный сервер на телефоне
+ * (например, телефон не в той же сети) держал запрос десятки секунд, и
+ * приложение выглядело зависшим на старте.
+ */
+const REQUEST_TIMEOUT_MS = 12_000;
+
 let tokens: AuthTokens | null = null;
 let refreshPromise: Promise<AuthTokens> | null = null;
 const listeners = new Set<(value: AuthTokens | null) => void>();
@@ -141,7 +148,26 @@ async function rawRequest(
   if (init.body) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  return fetch(`${API_URL}${path}`, { ...init, headers });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    return await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers,
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new ApiError(
+        0,
+        "Сервер не ответил вовремя. Проверьте подключение к сети.",
+      );
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
@@ -254,8 +280,9 @@ export function authReturnUrl(platform: "native" | "web"): string | undefined {
   }
 
   // В Expo Go приложение живёт внутри клиента Expo: нужен его exp-адрес,
-  // а не схема craftbuddy из app.json.
-  const host = Constants.expoGoConfig?.developer
+  // а не схема craftbuddy из app.json. `expoGoConfig` заполнен только в
+  // Expo Go; в dev-сборке его нет, и `Linking.createURL` отдаёт craftbuddy://.
+  const host = Constants.expoGoConfig
     ? expoGoHost(Constants.expoConfig?.hostUri, Constants.linkingUri)
     : undefined;
 
