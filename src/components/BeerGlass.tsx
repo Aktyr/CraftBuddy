@@ -155,7 +155,9 @@ function LiquidRect({
  * за краем бокала и была не видна.
  */
 function Foam({ fillLevel }: { fillLevel: SharedValue<number> }) {
-  const animatedProps = useAnimatedProps(() => {
+  // Заливка и обводка — разные пути. Обводка по нижней кромке рисовала
+  // тёмную линию поверх пива, поэтому контуром обводим только верхнюю кромку.
+  const fillProps = useAnimatedProps(() => {
     const surface = GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value;
     // Низ пены заходит на две единицы в пиво: между пеной и жидкостью
     // не должно быть светлой щели.
@@ -167,18 +169,35 @@ function Foam({ fillLevel }: { fillLevel: SharedValue<number> }) {
       opacity: fillLevel.value > 1 ? 1 : 0,
     };
   });
+  const edgeProps = useAnimatedProps(() => {
+    const surface = GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value;
+    const top = surface - FOAM_HEIGHT;
+
+    return {
+      d: `M 0 ${top} ${FOAM_TOP_WAVES}`,
+      opacity: fillLevel.value > 1 ? 1 : 0,
+    };
+  });
 
   return (
-    <AnimatedPath
-      d={`M 0 ${GLASS_TOP - FOAM_HEIGHT} ${FOAM_TOP_WAVES} v ${
-        FOAM_HEIGHT + 2
-      } ${FOAM_BOTTOM_WAVES} z`}
-      fill={FOAM_COLOR}
-      stroke={FOAM_EDGE_COLOR}
-      strokeWidth={1.8}
-      strokeLinejoin="round"
-      animatedProps={animatedProps}
-    />
+    <>
+      <AnimatedPath
+        d={`M 0 ${GLASS_TOP - FOAM_HEIGHT} ${FOAM_TOP_WAVES} v ${
+          FOAM_HEIGHT + 2
+        } ${FOAM_BOTTOM_WAVES} z`}
+        fill={FOAM_COLOR}
+        animatedProps={fillProps}
+      />
+      <AnimatedPath
+        d={`M 0 ${GLASS_TOP - FOAM_HEIGHT} ${FOAM_TOP_WAVES}`}
+        fill="none"
+        stroke={FOAM_EDGE_COLOR}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        animatedProps={edgeProps}
+      />
+    </>
   );
 }
 
@@ -213,7 +232,7 @@ function FoamHead({ fillLevel, left, right }: FoamHeadProps) {
     () => `q -${bottomStep / 2} 4 -${bottomStep} 0`,
   ).join(" ");
 
-  const animatedProps = useAnimatedProps(() => {
+  const fillProps = useAnimatedProps(() => {
     const surface = GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value;
     const fullness = Math.min(1, fillLevel.value / GLASS_INNER_HEIGHT);
     const crown = 8 * Math.max(0, (fullness - 0.6) / 0.4);
@@ -237,23 +256,57 @@ function FoamHead({ fillLevel, left, right }: FoamHeadProps) {
       opacity: Math.max(0, Math.min(1, (GLASS_TOP + 8 - surface) / 8)),
     };
   });
+  // Внешний контур без нижней кромки: тёмная обводка по линии пива
+  // выглядела как лишняя полоса под пеной.
+  const edgeProps = useAnimatedProps(() => {
+    const surface = GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value;
+    const fullness = Math.min(1, fillLevel.value / GLASS_INNER_HEIGHT);
+    const crown = 8 * Math.max(0, (fullness - 0.6) / 0.4);
+    const top = surface - FOAM_HEIGHT - crown;
+    const over = 5 * (crown / 8);
+    const headLeft = left - over;
+    const headRight = right + over;
+    const topLeft = mid - topWaveWidth / 2;
+
+    return {
+      d:
+        `M ${left} ${surface} ` +
+        `C ${headLeft} ${surface - 4}, ${headLeft} ${top + 8}, ${topLeft} ${top + 2} ` +
+        `${topWaves} ` +
+        `C ${headRight} ${top + 8}, ${headRight} ${surface - 4}, ${right} ${surface}`,
+      opacity: Math.max(0, Math.min(1, (GLASS_TOP + 8 - surface) / 8)),
+    };
+  });
 
   return (
-    <AnimatedPath
-      d={`M ${left} ${GLASS_TOP + 2} L ${left} ${GLASS_TOP} C ${left} ${
-        GLASS_TOP - 4
-      }, ${left} ${GLASS_TOP - 5}, ${mid} ${GLASS_TOP - 5} C ${right} ${
-        GLASS_TOP - 5
-      }, ${right} ${GLASS_TOP - 4}, ${right} ${GLASS_TOP} L ${right} ${
-        GLASS_TOP + 2
-      } z`}
-      fill={FOAM_COLOR}
-      stroke={FOAM_EDGE_COLOR}
-      strokeWidth={1.8}
-      strokeLinejoin="round"
-      opacity={0}
-      animatedProps={animatedProps}
-    />
+    <>
+      <AnimatedPath
+        d={`M ${left} ${GLASS_TOP + 2} L ${left} ${GLASS_TOP} C ${left} ${
+          GLASS_TOP - 4
+        }, ${left} ${GLASS_TOP - 5}, ${mid} ${GLASS_TOP - 5} C ${right} ${
+          GLASS_TOP - 5
+        }, ${right} ${GLASS_TOP - 4}, ${right} ${GLASS_TOP} L ${right} ${
+          GLASS_TOP + 2
+        } z`}
+        fill={FOAM_COLOR}
+        opacity={0}
+        animatedProps={fillProps}
+      />
+      <AnimatedPath
+        d={`M ${left} ${GLASS_TOP} C ${left} ${GLASS_TOP - 4}, ${left} ${
+          GLASS_TOP - 5
+        }, ${mid} ${GLASS_TOP - 5} C ${right} ${GLASS_TOP - 5}, ${right} ${
+          GLASS_TOP - 4
+        }, ${right} ${GLASS_TOP}`}
+        fill="none"
+        stroke={FOAM_EDGE_COLOR}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={0}
+        animatedProps={edgeProps}
+      />
+    </>
   );
 }
 
