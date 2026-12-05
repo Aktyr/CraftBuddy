@@ -196,6 +196,29 @@ def test_sync_pushes_and_pulls(client):
     assert "c" in {item["id"] for item in after["checkins"]}
 
 
+def test_sync_resending_unchanged_history_keeps_updated_at(client):
+    tokens = _login(client)
+    headers = _auth(tokens["accessToken"])
+    payload = [_checkin_payload("a"), _checkin_payload("b")]
+
+    client.post("/sync", json={"since": 0, "checkins": payload}, headers=headers)
+    before = {
+        item["id"]: item["updatedAt"]
+        for item in client.get("/checkins", headers=headers).json()
+    }
+
+    # Клиент отправляет историю целиком на каждый /sync. Неизменённые записи
+    # не должны считаться изменёнными: иначе сервер возвращает всю историю,
+    # а клиент после каждого чекина перерисовывает весь список.
+    client.post("/sync", json={"since": 0, "checkins": payload}, headers=headers)
+    after = {
+        item["id"]: item["updatedAt"]
+        for item in client.get("/checkins", headers=headers).json()
+    }
+
+    assert after == before
+
+
 def test_sync_tombstone_is_pulled(client):
     tokens = _login(client)
     headers = _auth(tokens["accessToken"])

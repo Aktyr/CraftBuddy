@@ -28,7 +28,9 @@ def sync(
     sync_start = now_ms()
 
     for incoming in payload.checkins:
-        upsert_checkin(db, user, incoming)
+        upsert_checkin(db, user, incoming, commit=False)
+    # Один коммит на весь пакет: клиент присылает историю целиком
+    db.commit()
 
     rows = db.scalars(
         select(Checkin)
