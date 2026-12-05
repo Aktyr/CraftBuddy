@@ -115,6 +115,21 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       );
 
       if (result.type !== "success") {
+        // Глубокий переход Expo Go мог уже завершить вход, пока браузер
+        // закрывался: не сбрасываем только что полученную сессию.
+        if (get().status === "authenticated") return;
+        const stored = await loadStoredTokens();
+        if (stored) {
+          try {
+            const user = await fetchMe();
+            set({ status: "authenticated", user, error: null });
+            setSyncUser(user.id);
+            void syncCheckins(user.id);
+            return;
+          } catch {
+            // Токены недействительны — показываем отмену
+          }
+        }
         set({ status: "anonymous", error: authErrorMessage("cancelled") });
         return;
       }
@@ -127,6 +142,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
       await get().completeTicket(ticket);
     } catch (error) {
+      // Сессию мог завершить параллельный обработчик глубокого перехода.
+      if (get().status === "authenticated") return;
       set({ status: "anonymous", error: describeError(error) });
     }
   },
@@ -144,6 +161,27 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       void syncCheckins(auth.user.id);
     } catch (error) {
       if (epoch !== sessionEpoch) throw error;
+
+      // Параллельный обработчик уже мог завершить вход: не сбрасываем сессию.
+      if (get().status === "authenticated") return;
+
+      // Параллельный обработчик мог успеть обменять тикет (WebBrowser и
+      // глубокий переход в Expo Go). Тогда токены уже сохранены — пробуем
+      // восстановить сессию по ним, вместо того чтобы показывать ошибку.
+      const stored = await loadStoredTokens();
+      if (stored) {
+        try {
+          const user = await fetchMe();
+          if (epoch !== sessionEpoch) return;
+          set({ status: "authenticated", user, error: null });
+          setSyncUser(user.id);
+          void syncCheckins(user.id);
+          return;
+        } catch {
+          // Токены недействительны — показываем исходную ошибку обмена
+        }
+      }
+
       const message = describeError(error);
       set({ status: "anonymous", user: null, error: message });
       throw error;

@@ -303,18 +303,54 @@ export function startVk(platform: "native" | "web", returnUrl?: string) {
   );
 }
 
-export async function exchangeTicket(ticket: string): Promise<AuthResponse> {
-  const response = await apiRequest<AuthResponse>("/auth/vk/ticket", {
-    method: "POST",
-    body: { ticket },
-    auth: false,
+/**
+ * Обмен одноразового тикета на токены.
+ *
+ * Один и тот же возврат после VK могут обработать сразу два пути:
+ * `openAuthSessionAsync` на нативе и глубокий переход `exp://…/auth/vk`.
+ * Второй обмен получал 400 «Invalid or expired ticket», и вход выглядел
+ * неудачным. Поэтому запрос дедуплицируется, а успешный результат недолго
+ * кешируется — на случай, если второй обработчик стартует чуть позже.
+ */
+const TICKET_RESULT_TTL_MS = 30_000;
+const ticketRequests = new Map<string, Promise<AuthResponse>>();
+const ticketResults = new Map<
+  string,
+  { response: AuthResponse; expiresAt: number }
+>();
+
+export function exchangeTicket(ticket: string): Promise<AuthResponse> {
+  const cached = ticketResults.get(ticket);
+  if (cached && cached.expiresAt > Date.now()) {
+    return Promise.resolve(cached.response);
+  }
+  ticketResults.delete(ticket);
+
+  const inFlight = ticketRequests.get(ticket);
+  if (inFlight) return inFlight;
+
+  const request = (async () => {
+    const response = await apiRequest<AuthResponse>("/auth/vk/ticket", {
+      method: "POST",
+      body: { ticket },
+      auth: false,
+    });
+
+    await setTokens({
+      accessToken: response.accessToken,
+      refreshToken: response.refreshToken,
+    });
+    ticketResults.set(ticket, {
+      response,
+      expiresAt: Date.now() + TICKET_RESULT_TTL_MS,
+    });
+    return response;
+  })().finally(() => {
+    ticketRequests.delete(ticket);
   });
 
-  await setTokens({
-    accessToken: response.accessToken,
-    refreshToken: response.refreshToken,
-  });
-  return response;
+  ticketRequests.set(ticket, request);
+  return request;
 }
 
 export function fetchMe(): Promise<ApiUser> {
