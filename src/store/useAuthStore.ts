@@ -5,6 +5,7 @@ import { create } from "zustand";
 import {
   ApiError,
   ApiUser,
+  AuthMode,
   authReturnUrl,
   clearTokens,
   exchangeTicket,
@@ -24,7 +25,8 @@ interface AuthState {
   user: ApiUser | null;
   error: string | null;
   hydrate: () => Promise<void>;
-  signIn: () => Promise<void>;
+  /** mode="vk" — настоящий VK ID, mode="demo" — отладочная заглушка. */
+  signIn: (mode?: AuthMode) => Promise<void>;
   completeTicket: (ticket: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -89,7 +91,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
   },
 
-  signIn: async () => {
+  signIn: async (mode = "vk") => {
     if (get().status === "loading") return;
     set({ status: "loading", error: null });
 
@@ -100,6 +102,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       const { authorizeUrl, redirectUrl } = await startVk(
         platform,
         authReturnUrl(platform),
+        mode,
       );
 
       if (Platform.OS === "web") {

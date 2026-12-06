@@ -113,6 +113,9 @@ class StartRequest(ApiModel):
     # сервера (в Expo Go хост и порт динамические), но сервер проверяет его
     # по белому списку и без него берёт значение из настроек.
     return_url: str | None = Field(default=None, max_length=500)
+    # "vk" — настоящий VK ID, "demo" — отладочный вход без VK (MOCK_VK).
+    # Режим явный, чтобы демо-кнопка не подменяла реальный вход.
+    mode: Literal["vk", "demo"] = "vk"
 
 
 class StartResponse(ApiModel):

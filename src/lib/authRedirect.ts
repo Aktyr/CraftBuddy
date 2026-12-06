@@ -40,6 +40,7 @@ const MESSAGES: Record<string, string> = {
     "В профиле VK не указана дата рождения — без неё нельзя проверить возраст.",
   vk_unavailable: "Не удалось связаться с VK. Попробуйте ещё раз через минуту.",
   cancelled: "Вход отменён.",
+  demo_disabled: "Демо-вход отключён на сервере.",
 };
 
 export function authErrorMessage(code: string | null | undefined): string {

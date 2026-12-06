@@ -109,13 +109,25 @@ def start(
     """Создаёт PKCE-сессию и отдаёт URL, куда отправить пользователя.
 
     state и code_verifier генерирует сервер: клиенту они не нужны, а verifier
-    не должен покидать сервер. В MOCK_VK ссылка ведёт сразу на callback,
-    поэтому демо проходит без кабинета VK ID и без внешних запросов.
+    не должен покидать сервер. Режим приходит от клиента явно: ``vk`` —
+    настоящий VK ID, ``demo`` — заглушка, доступная только при MOCK_VK.
+    Без разделения демо-кнопка молча подменяла бы реальный вход.
     """
     try:
         return_url = resolve_return_url(payload.return_url, payload.platform)
     except ReturnUrlError as error:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error))
+
+    if payload.mode == "demo" and not settings.mock_vk:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Демо-вход отключён на сервере: MOCK_VK=false",
+        )
+    if payload.mode == "vk" and not settings.vk_client_id:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Реальный вход через VK не настроен: задайте VK_CLIENT_ID и VK_REDIRECT_URI",
+        )
 
     state = secrets.token_urlsafe(32)
     code_verifier = secrets.token_urlsafe(64)
@@ -125,6 +137,7 @@ def start(
             code_verifier=code_verifier,
             platform=payload.platform,
             return_url=return_url,
+            mode=payload.mode,
             created_at=now_ms(),
         )
     )
@@ -132,7 +145,7 @@ def start(
 
     redirect_url = return_url or _redirect_base(payload.platform)
 
-    if settings.mock_vk:
+    if payload.mode == "demo":
         query = urlencode({"state": state, "code": "mock", "device_id": "mock-device"})
         return StartResponse(
             authorize_url=f"{_callback_url(request)}?{query}",
@@ -170,8 +183,12 @@ async def callback(
     if not code:
         return _redirect(base, error="cancelled")
 
+    demo = session.mode == "demo"
+    if demo and not settings.mock_vk:
+        return _redirect(base, error="demo_disabled")
+
     try:
-        if settings.mock_vk:
+        if demo:
             vk_user = await vk.mock_user()
         else:
             access_token = await vk.exchange_code(code, session.code_verifier, device_id)

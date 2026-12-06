@@ -2,6 +2,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
+from app import vk
 from app.config import settings
 from app.models import Beer, BeerReview, now_ms
 from app.redirects import ReturnUrlError, resolve_return_url
@@ -16,7 +17,9 @@ def _state_from(url: str) -> str:
 
 
 def _login(client, platform: str = "web") -> dict:
-    start = client.post("/auth/vk/start", json={"platform": platform})
+    start = client.post(
+        "/auth/vk/start", json={"platform": platform, "mode": "demo"}
+    )
     assert start.status_code == 200
     authorize_url = start.json()["authorizeUrl"]
     # В MOCK_VK сервер сразу отправляет на свой callback, минуя VK.
@@ -92,7 +95,7 @@ def test_mock_start_uses_request_host(client):
     """Телефон должен получить callback на LAN-адрес, а не на localhost."""
     start = client.post(
         "/auth/vk/start",
-        json={"platform": "native"},
+        json={"platform": "native", "mode": "demo"},
         headers={"host": "192.168.1.65:8000"},
     )
 
@@ -105,8 +108,9 @@ def test_mock_start_uses_request_host(client):
 
 def test_start_builds_vk_url_in_real_mode(client, monkeypatch):
     monkeypatch.setattr(settings, "mock_vk", False)
+    monkeypatch.setattr(settings, "vk_client_id", "test-client")
 
-    start = client.post("/auth/vk/start", json={"platform": "web"})
+    start = client.post("/auth/vk/start", json={"platform": "web", "mode": "vk"})
     assert start.status_code == 200
 
     authorize_url = start.json()["authorizeUrl"]
@@ -120,10 +124,68 @@ def test_start_builds_vk_url_in_real_mode(client, monkeypatch):
     assert "code_verifier" not in query
 
 
+def test_real_start_requires_vk_client_id(client):
+    """Настоящая кнопка не должна молча превращаться в демо-вход."""
+    response = client.post("/auth/vk/start", json={"platform": "web", "mode": "vk"})
+
+    assert response.status_code == 400
+    assert "VK" in response.json()["detail"]
+
+
+def test_demo_start_is_forbidden_when_mock_is_off(client, monkeypatch):
+    monkeypatch.setattr(settings, "mock_vk", False)
+
+    response = client.post(
+        "/auth/vk/start", json={"platform": "web", "mode": "demo"}
+    )
+
+    assert response.status_code == 403
+
+
+def test_real_session_never_falls_back_to_mock(client, monkeypatch):
+    """Callback решает по режиму сессии, а не по глобальному MOCK_VK."""
+    monkeypatch.setattr(settings, "vk_client_id", "test-client")
+
+    async def fail_exchange(*_args, **_kwargs):
+        raise vk.VkError("network disabled in tests")
+
+    monkeypatch.setattr(vk, "exchange_code", fail_exchange)
+
+    start = client.post("/auth/vk/start", json={"platform": "web", "mode": "vk"})
+    state = _state_from(start.json()["authorizeUrl"])
+    callback = client.get(
+        "/auth/vk/callback",
+        params={"code": "mock", "state": state, "device_id": "d"},
+        follow_redirects=False,
+    )
+
+    assert callback.status_code == 302
+    assert "error=vk_unavailable" in callback.headers["location"]
+
+
+def test_demo_callback_after_mock_is_off_is_rejected(client, monkeypatch):
+    start = client.post(
+        "/auth/vk/start", json={"platform": "web", "mode": "demo"}
+    )
+    state = _state_from(start.json()["authorizeUrl"])
+
+    monkeypatch.setattr(settings, "mock_vk", False)
+    callback = client.get(
+        "/auth/vk/callback",
+        params={"code": "mock", "state": state, "device_id": "d"},
+        follow_redirects=False,
+    )
+
+    assert callback.status_code == 302
+    assert "error=demo_disabled" in callback.headers["location"]
+
+
 def test_age_restricted_user_is_rejected(client, monkeypatch):
     monkeypatch.setattr(settings, "mock_vk_birthday", "01.01.2015")
 
-    start = client.post("/auth/vk/start", json={"platform": "web"})
+    start = client.post(
+        "/auth/vk/start", json={"platform": "web", "mode": "demo"}
+    )
     state = _state_from(start.json()["authorizeUrl"])
     callback = client.get(
         "/auth/vk/callback",
@@ -398,7 +460,8 @@ def test_start_returns_to_expo_go_address(client):
     return_url = "exp://192.168.1.50:8081/--/auth/vk"
 
     start = client.post(
-        "/auth/vk/start", json={"platform": "native", "returnUrl": return_url}
+        "/auth/vk/start",
+        json={"platform": "native", "returnUrl": return_url, "mode": "demo"},
     )
     assert start.status_code == 200
     assert start.json()["redirectUrl"] == return_url
@@ -415,13 +478,18 @@ def test_start_returns_to_expo_go_address(client):
 def test_start_returns_to_custom_web_port(client):
     return_url = "http://localhost:8099/auth/callback"
 
-    start = client.post("/auth/vk/start", json={"platform": "web", "returnUrl": return_url})
+    start = client.post(
+        "/auth/vk/start",
+        json={"platform": "web", "returnUrl": return_url, "mode": "demo"},
+    )
     assert start.status_code == 200
     assert start.json()["redirectUrl"] == return_url
 
 
 def test_start_without_return_url_uses_settings(client):
-    start = client.post("/auth/vk/start", json={"platform": "web"})
+    start = client.post(
+        "/auth/vk/start", json={"platform": "web", "mode": "demo"}
+    )
 
     assert start.json()["redirectUrl"] == settings.app_web_url
 
@@ -495,7 +563,7 @@ def test_upgrade_schema_adds_missing_column(tmp_path, monkeypatch):
     db_module._upgrade_schema()
 
     columns = {column["name"] for column in inspect(old).get_columns("pkce_sessions")}
-    assert "return_url" in columns
+    assert {"return_url", "mode"} <= columns
 
     # Повторный запуск на уже обновлённой базе ничего не ломает
     db_module._upgrade_schema()

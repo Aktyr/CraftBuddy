@@ -38,17 +38,26 @@ pytest
 
 ## Вход через VK ID
 
-`MOCK_VK=true` поднимает полный путь авторизации без кабинета VK ID: `POST /auth/vk/start`
-возвращает ссылку, `GET /auth/vk/callback` сразу отдаёт тикет, дальше — обычный обмен.
-Возраст проверяется на сервере по дате рождения из VK; при отказе клиент получает
+Вход разделён на два явных режима, и клиент выбирает его кнопкой:
+
+- `mode="vk"` (по умолчанию) — настоящий VK ID. Требуется `VK_CLIENT_ID`; без него
+  сервер отвечает `400`, а не подменяет вход заглушкой.
+- `mode="demo"` — отладочный вход без кабинета VK ID. Доступен только при
+  `MOCK_VK=true`, иначе `403`. Кнопка «Демо-вход без VK» в клиенте видна только
+  при `__DEV__` и скрыта в релизной сборке.
+
+Режим сохраняется в PKCE-сессии, поэтому `GET /auth/vk/callback` идёт либо в VK,
+либо в заглушку ровно по тому пути, который выбрал пользователь. Возраст
+проверяется на сервере по дате рождения из VK; при отказе клиент получает
 `error=age_restricted`, токены не выдаются.
 
 `state` и `code_verifier` генерирует сервер: PKCE-секрет не покидает сервер, а клиенту
-в `/auth/vk/start` достаточно передать платформу и, при необходимости, адрес возврата:
+в `/auth/vk/start` достаточно передать платформу, режим и, при необходимости, адрес
+возврата:
 
 ```http
 POST /auth/vk/start
-{ "platform": "web", "returnUrl": "http://localhost:8099/auth/callback" }
+{ "platform": "web", "mode": "vk", "returnUrl": "http://localhost:8099/auth/callback" }
 
 200 OK
 {
@@ -89,7 +98,8 @@ POST /auth/vk/start
 1. Создать приложение в кабинете VK ID.
 2. Зарегистрировать `VK_REDIRECT_URI` (нужен публичный HTTPS; для локальной разработки
    подойдёт туннель вроде `cloudflared tunnel --url http://localhost:8000`).
-3. Заполнить `VK_CLIENT_ID`, `VK_REDIRECT_URI`, `JWT_SECRET` и выставить `MOCK_VK=false`.
+3. Заполнить `VK_CLIENT_ID`, `VK_REDIRECT_URI`, `JWT_SECRET`; в релизе выставить
+   `MOCK_VK=false`, чтобы демо-вход был недоступен и на сервере.
 4. Указать в `APP_WEB_URL` адрес клиента с маршрутом `/auth/callback`, в
    `APP_DEEP_LINK` — схему приложения. В Expo Go deep link выглядит как
    `exp://<host>:8081/--/auth/vk`, в dev-сборке — `craftbuddy://auth/vk`.
@@ -102,7 +112,7 @@ POST /auth/vk/start
 | Метод | Путь | Назначение |
 |---|---|---|
 | GET | `/health` | Проверка живости |
-| POST | `/auth/vk/start` | URL авторизации + `redirectUrl`; PKCE хранится на сервере |
+| POST | `/auth/vk/start` | URL авторизации + `redirectUrl`; `mode`: `vk`/`demo`, PKCE хранится на сервере |
 | GET | `/auth/vk/callback` | Обмен кода, проверка 18+, редирект с тикетом |
 | POST | `/auth/vk/ticket` | Одноразовый тикет → JWT |
 | POST | `/auth/refresh` | Обновление access-токена |

@@ -292,12 +292,19 @@ export function authReturnUrl(platform: "native" | "web"): string | undefined {
   return nativeAuthReturnUrl(host, Linking.createURL("auth/vk"));
 }
 
-export function startVk(platform: "native" | "web", returnUrl?: string) {
+/** Режим входа: настоящий VK ID или демо-заглушка для отладки. */
+export type AuthMode = "vk" | "demo";
+
+export function startVk(
+  platform: "native" | "web",
+  returnUrl?: string,
+  mode: AuthMode = "vk",
+) {
   return apiRequest<{ authorizeUrl: string; redirectUrl: string }>(
     "/auth/vk/start",
     {
       method: "POST",
-      body: { platform, returnUrl },
+      body: { platform, returnUrl, mode },
       auth: false,
     },
   );

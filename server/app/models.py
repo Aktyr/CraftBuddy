@@ -126,6 +126,9 @@ class PkceSession(Base):
     platform: Mapped[str] = mapped_column(String(20), default="native")
     # Адрес возврата, который клиент прислал при старте (уже проверенный)
     return_url: Mapped[str | None] = mapped_column(String(500))
+    # "vk" — настоящий VK ID, "demo" — заглушка MOCK_VK. Callback не должен
+    # угадывать режим по коду: так демо не подменит настоящий вход.
+    mode: Mapped[str] = mapped_column(String(10), default="vk")
     created_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
 
 

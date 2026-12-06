@@ -76,7 +76,11 @@ def create_all() -> None:
 
 # Таблица → новые колонки. Только константы, никакого пользовательского ввода.
 _ADDED_COLUMNS: dict[str, dict[str, str]] = {
-    "pkce_sessions": {"return_url": "VARCHAR(500)"},
+    # Неизвестные старой базе колонки добавляются точечно, без миграций.
+    "pkce_sessions": {
+        "return_url": "VARCHAR(500)",
+        "mode": "VARCHAR(10) DEFAULT 'vk'",
+    },
 }
 
 

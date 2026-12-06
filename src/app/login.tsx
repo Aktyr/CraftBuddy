@@ -70,14 +70,26 @@ export default function LoginScreen() {
         <Pressable
           style={[styles.button, busy && styles.buttonDisabled]}
           disabled={busy}
-          onPress={() => void signIn()}
+          onPress={() => void signIn("vk")}
           accessibilityRole="button"
           accessibilityLabel="Войти через VK ID"
         >
           <Text style={styles.buttonText}>
-            {status === "loading" ? "Открываем VK…" : "Войти через VK ID"}
+            {status === "loading" ? "Выполняем вход…" : "Войти через VK ID"}
           </Text>
         </Pressable>
+
+        {__DEV__ ? (
+          <Pressable
+            style={[styles.demoButton, busy && styles.buttonDisabled]}
+            disabled={busy}
+            onPress={() => void signIn("demo")}
+            accessibilityRole="button"
+            accessibilityLabel="Демо-вход без VK"
+          >
+            <Text style={styles.demoButtonText}>Демо-вход без VK</Text>
+          </Pressable>
+        ) : null}
 
         <Text style={styles.legal}>
           Продолжая, вы подтверждаете, что вам исполнилось 18 лет. Данные VK
@@ -86,8 +98,8 @@ export default function LoginScreen() {
 
         {__DEV__ ? (
           <Text style={styles.dev}>
-            Демо-режим: если на сервере включён MOCK_VK, реальный аккаунт VK не
-            нужен.
+            Демо-вход не требует аккаунта VK и работает при MOCK_VK=true. В
+            релизной сборке эта кнопка скрыта.
           </Text>
         ) : null}
       </ScrollView>
@@ -167,6 +179,19 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: { opacity: 0.5 },
   buttonText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  demoButton: {
+    marginTop: 12,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    alignItems: "center",
+  },
+  demoButtonText: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontWeight: "700",
+  },
   legal: {
     marginTop: 16,
     fontSize: 12,
