@@ -41,8 +41,7 @@
         {
           "cameraPermission": "CraftBuddy использует камеру для сканирования штрихкодов пива"
         }
-      ],
-      "./plugins/withVkId"
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

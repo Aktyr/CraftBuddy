@@ -11,7 +11,6 @@ jest.mock("../../lib/api", () => {
   return {
     ...actual,
     clearTokens: jest.fn(),
-    exchangeNativeCode: jest.fn(),
     exchangeTicket: jest.fn(),
     fetchMe: jest.fn(),
     loadStoredTokens: jest.fn(),
@@ -26,12 +25,6 @@ jest.mock("../../lib/sync", () => ({
   clearSyncState: jest.fn(),
   setSyncUser: jest.fn(),
   syncCheckins: jest.fn(),
-}));
-
-jest.mock("../../lib/vkNative", () => ({
-  isNativeVkAvailable: () => false,
-  NativeVkError: class NativeVkError extends Error {},
-  requestNativeVkCode: jest.fn(),
 }));
 
 jest.mock("../useAppStore", () => ({

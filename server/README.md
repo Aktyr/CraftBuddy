@@ -93,39 +93,24 @@ POST /auth/vk/start
 3. Клиент меняет тикет на JWT через `POST /auth/vk/ticket`. Тикет живёт 2 минуты
    и удаляется при обмене, поэтому в истории браузера не остаётся рабочий токен.
 
-### Нативный вход (Android-сборка)
+### Настройка VK ID
 
-В сборке для Google Play VK открывается через нативный VK ID SDK. SDK генерирует
-PKCE-пару на устройстве, а сервер обменивает полученный код:
+VK используется только для проверки возраста, поэтому подходит обычное приложение
+типа «Веб»: нативный VK ID SDK, пакет Android и SHA-1 не нужны.
 
-```http
-POST /auth/vk/native
-{
-  "code": "…",
-  "codeVerifier": "…",
-  "deviceId": "…",
-  "state": "…"
-}
-```
-
-Сервер сам меняет код на access token с redirect URI
-`vk<client_id>://vk.ru/blank.html`, запрашивает профиль и проверяет возраст.
-Access token VK привязан к IP того, кто его получил, поэтому проверка обязана
-идти на сервере. Ошибки: `400`, если не задан `VK_CLIENT_ID`; `502 vk_unavailable`;
-`403 age_restricted` или `403 birthday_required`. Успех — те же JWT, что и у
-остальных способов входа. `client_secret` серверу не нужен: он требуется только
-VK ID SDK в Android-приложении.
-
-Для реального входа:
-
-1. Создать приложение в кабинете VK ID.
+1. Создать приложение типа «Веб» в кабинете VK ID и добавить redirect URI, равный
+   `VK_REDIRECT_URI`.
 2. Зарегистрировать `VK_REDIRECT_URI` (нужен публичный HTTPS; для локальной разработки
    подойдёт туннель вроде `cloudflared tunnel --url http://localhost:8000`).
 3. Заполнить `VK_CLIENT_ID`, `VK_REDIRECT_URI`, `JWT_SECRET`; в релизе выставить
    `MOCK_VK=false`, чтобы демо-вход был недоступен и на сервере.
 4. Указать в `APP_WEB_URL` адрес клиента с маршрутом `/auth/callback`, в
    `APP_DEEP_LINK` — схему приложения. В Expo Go deep link выглядит как
-   `exp://<host>:8081/--/auth/vk`, в dev-сборке — `craftbuddy://auth/vk`.
+   `exp://<host>:8081/--/auth/vk`, в сборке — `craftbuddy://auth/vk`.
+
+Код меняется на токен по PKCE, поэтому `client_secret` серверу не нужен. Обмен
+обязательно идёт на сервере: VK привязывает access token к IP того, кто его получил,
+а возраст считается по дате рождения из VK.
 
 Клиент хранит JWT в AsyncStorage и обновляет access-токен через `/auth/refresh`
 при ответе 401. Выход удаляет токены локально: JWT stateless, серверная сессия не нужна.
@@ -138,7 +123,6 @@ VK ID SDK в Android-приложении.
 | POST | `/auth/vk/start` | URL авторизации + `redirectUrl`; `mode`: `vk`/`demo`, PKCE хранится на сервере |
 | GET | `/auth/vk/callback` | Обмен кода, проверка 18+, редирект с тикетом |
 | POST | `/auth/vk/ticket` | Одноразовый тикет → JWT |
-| POST | `/auth/vk/native` | Код нативного VK ID SDK → проверка 18+ → JWT |
 | POST | `/auth/refresh` | Обновление access-токена |
 | GET | `/me` | Пользователь и профиль |
 | PATCH | `/me/profile` | Вес, пол, бокал, скин |

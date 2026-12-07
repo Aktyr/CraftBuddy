@@ -8,7 +8,6 @@ import {
   AuthMode,
   authReturnUrl,
   clearTokens,
-  exchangeNativeCode,
   exchangeTicket,
   fetchMe,
   loadStoredTokens,
@@ -19,11 +18,6 @@ import {
 } from "../lib/api";
 import { authErrorMessage, parseAuthRedirect } from "../lib/authRedirect";
 import { clearSyncState, setSyncUser, syncCheckins } from "../lib/sync";
-import {
-  isNativeVkAvailable,
-  NativeVkError,
-  requestNativeVkCode,
-} from "../lib/vkNative";
 import { useAppStore } from "./useAppStore";
 
 export type AuthStatus = "idle" | "loading" | "anonymous" | "authenticated";
@@ -35,8 +29,6 @@ interface AuthState {
   hydrate: () => Promise<void>;
   /** mode="vk" — настоящий VK ID, mode="demo" — отладочная заглушка. */
   signIn: (mode?: AuthMode) => Promise<void>;
-  /** Вход через нативный VK ID SDK (сборка для Google Play). */
-  nativeSignIn: () => Promise<void>;
   completeTicket: (ticket: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -59,35 +51,6 @@ function isOfflineError(error: unknown): boolean {
     return error.status === 0 || error.status >= 500;
   }
   return true;
-}
-
-/** Переводит коды нативного SDK и сервера в понятный текст. */
-function nativeAuthMessage(error: unknown): string {
-  if (error instanceof NativeVkError) {
-    if (error.code === "cancelled") return authErrorMessage("cancelled");
-    if (
-      error.code === "native_unavailable" ||
-      error.code === "native_invalid_response"
-    ) {
-      return "Нативный вход через VK доступен только в сборке для Google Play.";
-    }
-    return authErrorMessage(error.code);
-  }
-
-  if (error instanceof ApiError) {
-    const code = error.message.trim();
-    if (
-      code === "age_restricted" ||
-      code === "birthday_required" ||
-      code === "vk_unavailable" ||
-      code === "demo_disabled"
-    ) {
-      return authErrorMessage(code);
-    }
-    return error.message;
-  }
-
-  return "Сервер недоступен. Проверьте, что API запущен.";
 }
 
 /**
@@ -157,42 +120,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
   },
 
-  nativeSignIn: async () => {
-    if (get().status === "loading") return;
-    const epoch = ++sessionEpoch;
-    set({ status: "loading", error: null });
-
-    try {
-      const data = await requestNativeVkCode();
-      if (epoch !== sessionEpoch) return;
-
-      const auth = await exchangeNativeCode(data);
-      if (epoch !== sessionEpoch) return;
-
-      set({ status: "authenticated", user: auth.user, error: null });
-      setSyncUser(auth.user.id);
-      await pushLocalProfile();
-      void syncCheckins(auth.user.id);
-    } catch (error) {
-      if (epoch !== sessionEpoch) return;
-      if (get().status === "authenticated") return;
-      set({
-        status: "anonymous",
-        user: null,
-        error: nativeAuthMessage(error),
-      });
-    }
-  },
-
   signIn: async (mode = "vk") => {
     if (get().status === "loading") return;
-
-    // В сборке для Google Play реальный VK идёт через нативный SDK.
-    // В Expo Go модуля нет, поэтому остаётся браузерный OAuth.
-    if (mode === "vk" && Platform.OS !== "web" && isNativeVkAvailable()) {
-      await get().nativeSignIn();
-      return;
-    }
 
     set({ status: "loading", error: null });
 

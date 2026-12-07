@@ -336,40 +336,6 @@ export function startVk(
 }
 
 /**
- * Данные, которые нативный VK ID SDK отдаёт после обмена кода на бэкенде:
- * код авторизации и PKCE-параметры, сгенерированные на устройстве.
- */
-export interface NativeAuthCode {
-  code: string;
-  codeVerifier: string;
-  deviceId: string;
-  state?: string | null;
-}
-
-/**
- * Обмен кода нативного VK ID SDK на сессию CraftBuddy.
- *
- * Access token VK привязан к IP сервера, поэтому обмен и проверка возраста
- * выполняются на бэкенде, а не на устройстве.
- */
-export async function exchangeNativeCode(
-  payload: NativeAuthCode,
-): Promise<AuthResponse> {
-  const response = await apiRequest<AuthResponse>("/auth/vk/native", {
-    method: "POST",
-    body: payload,
-    auth: false,
-  });
-
-  await setTokens({
-    accessToken: response.accessToken,
-    refreshToken: response.refreshToken,
-  });
-  await saveStoredUser(response.user);
-  return response;
-}
-
-/**
  * Обмен одноразового тикета на токены.
  *
  * Один и тот же возврат после VK могут обработать сразу два пути:

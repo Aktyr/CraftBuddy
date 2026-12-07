@@ -19,22 +19,7 @@ class VkUser:
     photo_url: str
 
 
-def native_redirect_uri() -> str:
-    """Redirect URI нативного VK ID SDK: ``vk<client_id>://vk.ru/blank.html``.
-
-    Значение задано протоколом SDK и должно совпадать с Manifest Placeholders
-    приложения. Для веб-потока используется отдельный https-адрес из настроек.
-    """
-    return f"vk{settings.vk_client_id}://vk.ru/blank.html"
-
-
-async def exchange_code(
-    code: str,
-    code_verifier: str,
-    device_id: str,
-    redirect_uri: str | None = None,
-    state: str | None = None,
-) -> str:
+async def exchange_code(code: str, code_verifier: str, device_id: str) -> str:
     """Меняет authorization code на access token. Секрет приложения при этом не нужен."""
     data = {
         "grant_type": "authorization_code",
@@ -42,10 +27,8 @@ async def exchange_code(
         "code_verifier": code_verifier,
         "client_id": settings.vk_client_id,
         "device_id": device_id,
-        "redirect_uri": redirect_uri or settings.vk_redirect_uri,
+        "redirect_uri": settings.vk_redirect_uri,
     }
-    if state:
-        data["state"] = state
     try:
         async with httpx.AsyncClient(timeout=20) as client:
             response = await client.post(settings.vk_token_url, data=data)
