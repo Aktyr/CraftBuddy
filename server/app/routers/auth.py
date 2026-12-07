@@ -43,7 +43,10 @@ def _authorize_url(state: str, challenge: str) -> str:
             "state": state,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
-            "scope": "email",
+            # vkid.personal_info — минимальный набор с датой рождения.
+            # Явный scope защищает от того, что в кабинете VK останется
+            # только email и проверка возраста потеряет данные.
+            "scope": "vkid.personal_info",
         }
     )
     return f"{settings.vk_authorize_url}?{query}"

@@ -2,8 +2,9 @@ import Slider from "@react-native-community/slider";
 import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { patchProfile } from "../lib/api";
+import { ApiUser, patchProfile } from "../lib/api";
 import { GLASSES } from "../lib/constants";
+import { SERVER_ENABLED } from "../lib/server";
 import { colors } from "../lib/theme";
 import { useAppStore } from "../store/useAppStore";
 import { useAuthHydration, useAuthStore } from "../store/useAuthStore";
@@ -25,7 +26,10 @@ function OnboardingForm() {
   const user = useAuthStore((s) => s.user);
   const router = useRouter();
 
-  const serverProfile = user?.profile;
+  // Профиль из ответа сервера есть только в серверном режиме.
+  const serverProfile = SERVER_ENABLED
+    ? (user as ApiUser | null)?.profile
+    : null;
   const [weight, setWeight] = useState(
     Math.round(serverProfile?.weightKg ?? 70),
   );
@@ -117,11 +121,13 @@ function OnboardingForm() {
             preferredGlass,
           };
           setProfile(next);
-          // Профиль нужен и на сервере: ошибка сети не блокирует вход,
-          // при следующем сохранении настроек данные догонят
-          void patchProfile(next).catch((error) => {
-            console.warn("Не удалось сохранить профиль на сервере:", error);
-          });
+          // В серверном режиме профиль уходит и на сервер: ошибка сети не
+          // блокирует вход, при следующем сохранении настройки догонят.
+          if (SERVER_ENABLED) {
+            void patchProfile(next).catch((error) => {
+              console.warn("Не удалось сохранить профиль на сервере:", error);
+            });
+          }
           router.replace("/");
         }}
       >

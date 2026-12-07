@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import AppHeader from "../../components/AppHeader";
 import { patchProfile } from "../../lib/api";
 import { confirmDestructiveAsync, showInfo } from "../../lib/dialog";
+import { SERVER_ENABLED } from "../../lib/server";
 import { resetRemoteHistory } from "../../lib/sync";
 import { colors } from "../../lib/theme";
 import { useAppStore } from "../../store/useAppStore";
@@ -34,6 +35,11 @@ export default function SettingsScreen() {
     const next = { ...profile, weightKg: Math.round(weight), gender };
     setProfile(next);
 
+    if (!SERVER_ENABLED) {
+      showInfo("Сохранено", "Профиль обновлён.");
+      return;
+    }
+
     try {
       await patchProfile({ weightKg: next.weightKg, gender: next.gender });
       showInfo("Сохранено", "Профиль обновлён и синхронизирован.");
@@ -56,7 +62,7 @@ export default function SettingsScreen() {
     if (!confirmed) return;
 
     // Сначала tombstone на сервере: иначе следующий sync вернёт историю обратно
-    if (user) {
+    if (SERVER_ENABLED && user) {
       try {
         await resetRemoteHistory(user.id);
       } catch {
@@ -75,7 +81,9 @@ export default function SettingsScreen() {
   const confirmSignOut = async () => {
     const confirmed = await confirmDestructiveAsync(
       "Выйти из аккаунта?",
-      "Локальная история будет удалена. На сервере чекины сохранятся и вернутся после повторного входа.",
+      SERVER_ENABLED
+        ? "Локальная история будет удалена. На сервере чекины сохранятся и вернутся после повторного входа."
+        : "Локальная история, профиль и достижения будут удалены с устройства.",
       "Выйти",
     );
     if (!confirmed) return;
@@ -99,8 +107,9 @@ export default function SettingsScreen() {
             {accountName || "Пользователь VK"}
           </Text>
           <Text style={styles.accountHint}>
-            Возраст подтверждён при входе. Дата рождения хранится только на
-            сервере.
+            {SERVER_ENABLED
+              ? "Возраст подтверждён при входе. Дата рождения хранится только на сервере."
+              : "Возраст подтверждён при входе. Дата рождения не сохраняется на устройстве."}
           </Text>
         </View>
 

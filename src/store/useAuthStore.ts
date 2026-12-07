@@ -11,25 +11,43 @@ import {
   exchangeTicket,
   fetchMe,
   loadStoredTokens,
-  loadStoredUser,
+  loadStoredUser as loadServerUser,
   patchProfile,
-  saveStoredUser,
+  saveStoredUser as saveServerUser,
   startVk,
 } from "../lib/api";
 import { authErrorMessage, parseAuthRedirect } from "../lib/authRedirect";
+import { SERVER_ENABLED } from "../lib/server";
 import { clearSyncState, setSyncUser, syncCheckins } from "../lib/sync";
+import {
+  AuthUser,
+  loadStoredUser as loadLocalUser,
+  saveStoredUser as saveLocalUser,
+} from "../lib/user";
+import {
+  completeVkAuth,
+  startVkAuth,
+  VkAuthError,
+} from "../lib/vkLocal";
 import { useAppStore } from "./useAppStore";
 
 export type AuthStatus = "idle" | "loading" | "anonymous" | "authenticated";
 
 interface AuthState {
   status: AuthStatus;
-  user: ApiUser | null;
+  user: AuthUser | null;
   error: string | null;
   hydrate: () => Promise<void>;
   /** mode="vk" — настоящий VK ID, mode="demo" — отладочная заглушка. */
   signIn: (mode?: AuthMode) => Promise<void>;
+  /** Серверный режим: обмен одноразового тикета на JWT. */
   completeTicket: (ticket: string) => Promise<void>;
+  /** Локальный режим: обмен кода VK и проверка возраста на устройстве. */
+  completeVk: (
+    code: string,
+    state: string,
+    deviceId: string,
+  ) => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
   clearError: () => void;
@@ -38,6 +56,12 @@ interface AuthState {
 function describeError(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   return "Сервер недоступен. Проверьте, что API запущен.";
+}
+
+/** Ошибки локального входа уже размечены кодами — переводим их в текст. */
+function describeLocalError(error: unknown): string {
+  if (error instanceof VkAuthError) return authErrorMessage(error.code);
+  return "Не удалось войти. Попробуйте ещё раз.";
 }
 
 /**
@@ -61,6 +85,8 @@ let sessionEpoch = 0;
 
 /** Отправляет локальный профиль на сервер, чтобы устройства видели одни данные. */
 async function pushLocalProfile(): Promise<void> {
+  if (!SERVER_ENABLED) return;
+
   const profile = useAppStore.getState().profile;
   if (!profile) return;
 
@@ -75,6 +101,16 @@ async function pushLocalProfile(): Promise<void> {
   }
 }
 
+/** Локальный демо-пользователь: нужен для веба и отладки без VK. */
+function demoUser(): AuthUser {
+  return {
+    id: "demo-user",
+    firstName: "Демо",
+    lastName: "Пользователь",
+    photoUrl: "",
+  };
+}
+
 export const useAuthStore = create<AuthState>()((set, get) => ({
   status: "idle",
   user: null,
@@ -85,6 +121,17 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     const epoch = ++sessionEpoch;
     set({ status: "loading" });
 
+    if (!SERVER_ENABLED) {
+      const user = await loadLocalUser();
+      if (epoch !== sessionEpoch) return;
+      set(
+        user
+          ? { status: "authenticated", user, error: null }
+          : { status: "anonymous", user: null },
+      );
+      return;
+    }
+
     const stored = await loadStoredTokens();
     if (epoch !== sessionEpoch) return;
 
@@ -93,13 +140,13 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       return;
     }
 
-    const cachedUser = await loadStoredUser();
+    const cachedUser = await loadServerUser();
     if (epoch !== sessionEpoch) return;
 
     try {
       const user = await fetchMe();
       if (epoch !== sessionEpoch) return;
-      await saveStoredUser(user);
+      await saveServerUser(user);
       set({ status: "authenticated", user, error: null });
       setSyncUser(user.id);
       void syncCheckins(user.id);
@@ -115,7 +162,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       }
 
       await clearTokens();
-      await saveStoredUser(null);
+      await saveServerUser(null);
       set({ status: "anonymous", user: null });
     }
   },
@@ -124,6 +171,23 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     if (get().status === "loading") return;
 
     set({ status: "loading", error: null });
+
+    if (!SERVER_ENABLED) {
+      try {
+        // В релизе демо-вход остаётся только в вебе: там настоящий VK
+        // недоступен из-за отсутствия CORS у VK ID.
+        if (mode === "demo" && !__DEV__ && Platform.OS !== "web") {
+          throw new VkAuthError("demo_disabled");
+        }
+
+        const user = mode === "demo" ? demoUser() : await startVkAuth();
+        await saveLocalUser(user);
+        set({ status: "authenticated", user, error: null });
+      } catch (error) {
+        set({ status: "anonymous", error: describeLocalError(error) });
+      }
+      return;
+    }
 
     try {
       const platform = Platform.OS === "web" ? "web" : "native";
@@ -155,7 +219,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         if (stored) {
           try {
             const user = await fetchMe();
-            await saveStoredUser(user);
+            await saveServerUser(user);
             set({ status: "authenticated", user, error: null });
             setSyncUser(user.id);
             void syncCheckins(user.id);
@@ -207,7 +271,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         try {
           const user = await fetchMe();
           if (epoch !== sessionEpoch) return;
-          await saveStoredUser(user);
+          await saveServerUser(user);
           set({ status: "authenticated", user, error: null });
           setSyncUser(user.id);
           void syncCheckins(user.id);
@@ -223,12 +287,42 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
   },
 
+  completeVk: async (code, state, deviceId) => {
+    // Вход мог завершить `startVkAuth` через openAuthSessionAsync: повторный
+    // обмен того же кода уже не нужен.
+    if (get().status === "authenticated") return;
+
+    const epoch = ++sessionEpoch;
+    set({ status: "loading", error: null });
+
+    try {
+      const user = await completeVkAuth(code, state, deviceId);
+      if (epoch !== sessionEpoch) return;
+      await saveLocalUser(user);
+      set({ status: "authenticated", user, error: null });
+    } catch (error) {
+      if (get().status === "authenticated") return;
+      set({
+        status: "anonymous",
+        user: null,
+        error: describeLocalError(error),
+      });
+      throw error;
+    }
+  },
+
   signOut: async () => {
     sessionEpoch += 1;
     const userId = get().user?.id;
     setSyncUser(null);
-    await clearTokens();
-    await saveStoredUser(null);
+
+    if (SERVER_ENABLED) {
+      await clearTokens();
+      await saveServerUser(null);
+    } else {
+      await saveLocalUser(null);
+    }
+
     set({ status: "anonymous", user: null, error: null });
     if (userId) await clearSyncState(userId);
     // Локальные данные принадлежат вошедшему пользователю — не показываем их следующему
@@ -236,9 +330,9 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   },
 
   refreshUser: async () => {
-    if (get().status !== "authenticated") return;
+    if (!SERVER_ENABLED || get().status !== "authenticated") return;
     const user = await fetchMe();
-    await saveStoredUser(user);
+    await saveServerUser(user);
     set({ user });
   },
 

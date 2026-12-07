@@ -20,7 +20,7 @@ import {
   fetchReviewGroups,
   fetchReviewStats,
   fetchReviews,
-} from "../../lib/api";
+} from "../../lib/reviews";
 import { colors } from "../../lib/theme";
 
 type ViewMode = "list" | "beers";
@@ -123,7 +123,7 @@ export default function ReviewsScreen() {
   >({});
   const [expandingBeer, setExpandingBeer] = useState<string | null>(null);
 
-  // Поиск по серверу: не дёргаем API на каждую букву
+  // Не фильтруем на каждую букву: пересчёт снапшота идёт после паузы
   useEffect(() => {
     const timer = setTimeout(
       () => setDebouncedQuery(query.trim()),

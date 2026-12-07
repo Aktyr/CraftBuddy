@@ -3,6 +3,7 @@ import { useAppStore } from "../store/useAppStore";
 import { Checkin } from "../types";
 import { ApiCheckin, CheckinPayload, syncRequest } from "./api";
 import { mergeCheckins, RemoteCheckin } from "./checkinSync";
+import { SERVER_ENABLED } from "./server";
 
 const SINCE_PREFIX = "craftbuddy-sync-since-";
 
@@ -60,7 +61,8 @@ export function setSyncUser(userId: string | null): void {
  * следующего открытия экрана.
  */
 export function requestSync(): void {
-  if (!activeUserId) return;
+  // Локальный режим: данные уже сохранены в AsyncStorage, отправлять некуда.
+  if (!SERVER_ENABLED || !activeUserId) return;
   if (inFlight) {
     rerunRequested = true;
     return;
@@ -74,7 +76,7 @@ export function requestSync(): void {
  * важнее, а следующий вызов догонит.
  */
 export function syncCheckins(userId: string | null | undefined): Promise<void> {
-  if (!userId) return Promise.resolve();
+  if (!SERVER_ENABLED || !userId) return Promise.resolve();
   setSyncUser(userId);
   if (inFlight) return inFlight;
   return runSync(userId);
@@ -124,6 +126,8 @@ export async function clearSyncState(userId: string): Promise<void> {
  * не вернуло их с сервера при следующем входе.
  */
 export async function resetRemoteHistory(userId: string): Promise<void> {
+  if (!SERVER_ENABLED) return;
+
   const local = useAppStore.getState().checkins;
   if (local.length > 0) {
     const deletedAt = Date.now();

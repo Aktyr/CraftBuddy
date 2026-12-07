@@ -1,5 +1,8 @@
 export interface AuthRedirect {
   ticket: string | null;
+  code: string | null;
+  state: string | null;
+  deviceId: string | null;
   error: string | null;
 }
 
@@ -12,8 +15,11 @@ function decode(value: string): string {
 }
 
 /**
- * Разбирает адрес возврата после VK: и craftbuddy://auth/vk?ticket=…,
- * и https://…/auth/callback?error=… приходят с обычной query-строкой.
+ * Разбирает адрес возврата после VK: `craftbuddy://auth/vk?code=…`,
+ * `exp://…/--/auth/vk?code=…` и веб-адрес с query-строкой.
+ *
+ * `ticket` остался от серверного варианта входа и нужен только для
+ * совместимости со старыми ссылками.
  */
 export function parseAuthRedirect(url: string): AuthRedirect {
   const queryStart = url.indexOf("?");
@@ -29,6 +35,9 @@ export function parseAuthRedirect(url: string): AuthRedirect {
 
   return {
     ticket: params.get("ticket") ?? null,
+    code: params.get("code") ?? null,
+    state: params.get("state") ?? null,
+    deviceId: params.get("device_id") ?? params.get("deviceId") ?? null,
     error: params.get("error") ?? null,
   };
 }
@@ -40,7 +49,11 @@ const MESSAGES: Record<string, string> = {
     "В профиле VK не указана дата рождения — без неё нельзя проверить возраст.",
   vk_unavailable: "Не удалось связаться с VK. Попробуйте ещё раз через минуту.",
   cancelled: "Вход отменён.",
-  demo_disabled: "Демо-вход отключён на сервере.",
+  demo_disabled: "Демо-вход отключён.",
+  vk_not_configured: "Вход через VK не настроен в этой сборке.",
+  vk_web_unavailable:
+    "Реальный вход через VK работает в приложении для Android. В браузере доступен демо-вход.",
+  state_mismatch: "Сессия входа устарела. Попробуйте войти ещё раз.",
 };
 
 export function authErrorMessage(code: string | null | undefined): string {

@@ -1,6 +1,14 @@
 import { Redirect } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SERVER_ENABLED } from "../lib/server";
 import { colors } from "../lib/theme";
 import { useAuthHydration, useAuthStore } from "../store/useAuthStore";
 
@@ -16,6 +24,9 @@ export default function LoginScreen() {
   if (status === "authenticated") return <Redirect href="/" />;
 
   const busy = status === "idle" || status === "loading";
+  // В вебе настоящий VK недоступен из-за отсутствия CORS у VK ID, поэтому
+  // демо-вход остаётся единственным способом посмотреть сборку в браузере.
+  const demoAvailable = __DEV__ || Platform.OS === "web";
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 24 }]}>
@@ -38,8 +49,9 @@ export default function LoginScreen() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Проверка возраста</Text>
           <Text style={styles.cardText}>
-            Вход выполняется через VK ID. Сервер проверит дату рождения в вашем
-            профиле VK и не пустит в приложение без 18 лет.
+            {SERVER_ENABLED
+              ? "Вход выполняется через VK ID. Сервер проверит дату рождения в вашем профиле VK и не пустит в приложение без 18 лет."
+              : "Вход выполняется через VK ID. Приложение проверит дату рождения в вашем профиле VK и не пустит дальше без 18 лет."}
           </Text>
           <View style={styles.point}>
             <Text style={styles.pointMark}>•</Text>
@@ -50,13 +62,17 @@ export default function LoginScreen() {
           <View style={styles.point}>
             <Text style={styles.pointMark}>•</Text>
             <Text style={styles.pointText}>
-              Дата рождения остаётся на сервере и не показывается в интерфейсе
+              {SERVER_ENABLED
+                ? "Дата рождения остаётся на сервере и не показывается в интерфейсе"
+                : "Дата рождения проверяется один раз и не сохраняется на устройстве"}
             </Text>
           </View>
           <View style={styles.point}>
             <Text style={styles.pointMark}>•</Text>
             <Text style={styles.pointText}>
-              Чекины синхронизируются между устройствами
+              {SERVER_ENABLED
+                ? "Чекины синхронизируются между устройствами"
+                : "После проверки приложение работает офлайн, история хранится на устройстве"}
             </Text>
           </View>
         </View>
@@ -79,7 +95,7 @@ export default function LoginScreen() {
           </Text>
         </Pressable>
 
-        {__DEV__ ? (
+        {demoAvailable ? (
           <Pressable
             style={[styles.demoButton, busy && styles.buttonDisabled]}
             disabled={busy}
@@ -93,13 +109,14 @@ export default function LoginScreen() {
 
         <Text style={styles.legal}>
           Продолжая, вы подтверждаете, что вам исполнилось 18 лет. Данные VK
-          используются только для проверки возраста и синхронизации.
+          используются только для проверки возраста.
         </Text>
 
-        {__DEV__ ? (
+        {demoAvailable ? (
           <Text style={styles.dev}>
-            Демо-вход не требует аккаунта VK и работает при MOCK_VK=true. В
-            релизной сборке эта кнопка скрыта.
+            Демо-вход не требует аккаунта VK. В релизной сборке для Android эта
+            кнопка скрыта; в браузере она остаётся, потому что VK не отдаёт
+            CORS-заголовки для обмена кода.
           </Text>
         ) : null}
       </ScrollView>

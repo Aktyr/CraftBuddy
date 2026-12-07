@@ -6,33 +6,53 @@ import {
 } from "../authRedirect";
 
 describe("parseAuthRedirect", () => {
-  it("достаёт тикет из deep link", () => {
+  it("достаёт тикет из deep link серверного режима", () => {
     expect(parseAuthRedirect("craftbuddy://auth/vk?ticket=abc123")).toEqual({
       ticket: "abc123",
+      code: null,
+      state: null,
+      deviceId: null,
       error: null,
     });
   });
 
-  it("достаёт тикет из веб-адреса с baseUrl", () => {
-    const url =
-      "https://aktyr.github.io/CraftBuddy/auth/callback?ticket=xyz-1_2";
-    expect(parseAuthRedirect(url).ticket).toBe("xyz-1_2");
+  it("достаёт код, state и device_id после статической страницы", () => {
+    const parsed = parseAuthRedirect(
+      "craftbuddy://auth/vk?code=xyz-1_2&state=n.s&device_id=dev-9",
+    );
+    expect(parsed).toEqual({
+      ticket: null,
+      code: "xyz-1_2",
+      state: "n.s",
+      deviceId: "dev-9",
+      error: null,
+    });
   });
 
   it("распознаёт ошибку возрастного гейта", () => {
     expect(
-      parseAuthRedirect(
-        "craftbuddy://auth/vk?error=age_restricted",
-      ),
-    ).toEqual({ ticket: null, error: "age_restricted" });
+      parseAuthRedirect("craftbuddy://auth/vk?error=age_restricted"),
+    ).toEqual({
+      ticket: null,
+      code: null,
+      state: null,
+      deviceId: null,
+      error: "age_restricted",
+    });
   });
 
   it("декодирует percent-encoding и плюсы", () => {
     const parsed = parseAuthRedirect(
-      "craftbuddy://auth/vk?ticket=a%2Bb%3D&error=vk%5Funavailable",
+      "craftbuddy://auth/vk?code=a%2Bb%3D&error=vk%5Funavailable",
     );
-    expect(parsed.ticket).toBe("a+b=");
+    expect(parsed.code).toBe("a+b=");
     expect(parsed.error).toBe("vk_unavailable");
+  });
+
+  it("принимает camelCase deviceId", () => {
+    expect(
+      parseAuthRedirect("craftbuddy://auth/vk?code=c&deviceId=d1").deviceId,
+    ).toBe("d1");
   });
 
   it("не путается с фрагментом после #", () => {
@@ -44,6 +64,9 @@ describe("parseAuthRedirect", () => {
   it("возвращает null-ы, если параметров нет", () => {
     expect(parseAuthRedirect("craftbuddy://auth/vk")).toEqual({
       ticket: null,
+      code: null,
+      state: null,
+      deviceId: null,
       error: null,
     });
   });

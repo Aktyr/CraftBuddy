@@ -8,41 +8,80 @@ import {
   View,
 } from "react-native";
 import { authErrorMessage } from "../../lib/authRedirect";
+import { SERVER_ENABLED } from "../../lib/server";
 import { colors } from "../../lib/theme";
 import { useAuthHydration, useAuthStore } from "../../store/useAuthStore";
 
+type RedirectParams = {
+  ticket?: string;
+  code?: string;
+  state?: string;
+  device_id?: string;
+  deviceId?: string;
+  error?: string;
+};
+
 /**
- * Возврат после входа через VK на вебе: сервер присылает одноразовый тикет,
- * клиент меняет его на JWT и уходит на главный экран.
+ * Возврат после входа через VK.
+ *
+ * В локальном режиме клиент сам меняет код на токен и проверяет возраст.
+ * В серверном режиме приходит одноразовый тикет, который меняется на JWT.
+ * Оба пути заканчиваются одним и тем же состоянием сессии.
  */
 export default function AuthCallbackScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ ticket?: string; error?: string }>();
+  const params = useLocalSearchParams<RedirectParams>();
   const status = useAuthStore((s) => s.status);
   const error = useAuthStore((s) => s.error);
   const completeTicket = useAuthStore((s) => s.completeTicket);
+  const completeVk = useAuthStore((s) => s.completeVk);
   const started = useRef(false);
   useAuthHydration();
 
   const ticket = params.ticket;
+  const code = params.code;
+  const state = params.state;
+  const deviceId = params.device_id ?? params.deviceId;
   const redirectError = params.error;
+  const hasAuthParams = Boolean(ticket || code);
 
   useEffect(() => {
-    if (redirectError || !ticket || started.current) return;
-    started.current = true;
+    if (redirectError || started.current) return;
 
-    completeTicket(ticket)
-      .then(() => router.replace("/"))
-      .catch(() => {
-        // Текст ошибки уже в сторе, экран покажет его ниже
-      });
-  }, [completeTicket, redirectError, router, ticket]);
+    if (SERVER_ENABLED && ticket) {
+      started.current = true;
+      completeTicket(ticket)
+        .then(() => router.replace("/"))
+        .catch(() => {
+          // Текст ошибки уже в сторе, экран покажет его ниже
+        });
+      return;
+    }
+
+    if (!SERVER_ENABLED && code) {
+      started.current = true;
+      completeVk(code, state ?? "", deviceId ?? "")
+        .then(() => router.replace("/"))
+        .catch(() => {
+          // Текст ошибки уже в сторе, экран покажет его ниже
+        });
+    }
+  }, [
+    code,
+    completeTicket,
+    completeVk,
+    deviceId,
+    redirectError,
+    router,
+    state,
+    ticket,
+  ]);
 
   useEffect(() => {
-    if (!redirectError && !ticket && status === "anonymous") {
+    if (!redirectError && !hasAuthParams && status === "anonymous") {
       router.replace("/login");
     }
-  }, [redirectError, router, status, ticket]);
+  }, [hasAuthParams, redirectError, router, status]);
 
   const message = redirectError ? authErrorMessage(redirectError) : error;
 

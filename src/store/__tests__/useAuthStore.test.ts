@@ -1,23 +1,33 @@
-import { ApiError, ApiUser } from "../../lib/api";
-import * as api from "../../lib/api";
+import * as user from "../../lib/user";
+import * as vk from "../../lib/vkLocal";
 import { useAuthStore } from "../useAuthStore";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
 
-jest.mock("../../lib/api", () => {
-  const actual = jest.requireActual("../../lib/api");
+jest.mock("../../lib/server", () => ({ SERVER_ENABLED: false }));
+
+jest.mock("../../lib/user", () => ({
+  loadStoredUser: jest.fn(),
+  saveStoredUser: jest.fn(),
+}));
+
+jest.mock("../../lib/vkLocal", () => {
+  class VkAuthError extends Error {
+    readonly code: string;
+
+    constructor(code: string, message?: string) {
+      super(message ?? code);
+      this.name = "VkAuthError";
+      this.code = code;
+    }
+  }
+
   return {
-    ...actual,
-    clearTokens: jest.fn(),
-    exchangeTicket: jest.fn(),
-    fetchMe: jest.fn(),
-    loadStoredTokens: jest.fn(),
-    loadStoredUser: jest.fn(),
-    patchProfile: jest.fn(),
-    saveStoredUser: jest.fn(),
-    startVk: jest.fn(),
+    VkAuthError,
+    startVkAuth: jest.fn(),
+    completeVkAuth: jest.fn(),
   };
 });
 
@@ -33,56 +43,73 @@ jest.mock("../useAppStore", () => ({
   },
 }));
 
-const mocked = api as jest.Mocked<typeof api>;
+const mockedUser = jest.mocked(user);
+const mockedVk = jest.mocked(vk);
 
-const USER: ApiUser = {
+const USER: user.AuthUser = {
   id: "user-1",
   firstName: "Тест",
   lastName: "Пользователь",
-  birthday: "01.01.1990",
-  gender: "male",
   photoUrl: "",
-  profile: null,
 };
 
-const TOKENS = { accessToken: "access", refreshToken: "refresh" };
-
-describe("useAuthStore.hydrate", () => {
+describe("useAuthStore в локальном режиме", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({ status: "idle", user: null, error: null });
-    mocked.saveStoredUser.mockResolvedValue();
-    mocked.loadStoredTokens.mockResolvedValue(TOKENS);
-    mocked.loadStoredUser.mockResolvedValue(USER);
+    mockedUser.saveStoredUser.mockResolvedValue();
   });
 
-  it("остаётся в сессии без сети, если профиль сохранён", async () => {
-    mocked.fetchMe.mockRejectedValue(new ApiError(0, "Network request failed"));
+  it("восстанавливает сессию из профиля на устройстве", async () => {
+    mockedUser.loadStoredUser.mockResolvedValue(USER);
 
     await useAuthStore.getState().hydrate();
 
     expect(useAuthStore.getState().status).toBe("authenticated");
     expect(useAuthStore.getState().user).toEqual(USER);
-    expect(mocked.clearTokens).not.toHaveBeenCalled();
   });
 
-  it("сбрасывает сессию при 401 от сервера", async () => {
-    mocked.fetchMe.mockRejectedValue(new ApiError(401, "Unauthorized"));
+  it("без сохранённого профиля остаётся анонимным", async () => {
+    mockedUser.loadStoredUser.mockResolvedValue(null);
 
     await useAuthStore.getState().hydrate();
 
     expect(useAuthStore.getState().status).toBe("anonymous");
     expect(useAuthStore.getState().user).toBeNull();
-    expect(mocked.clearTokens).toHaveBeenCalledTimes(1);
-    expect(mocked.saveStoredUser).toHaveBeenCalledWith(null);
   });
 
-  it("не сбрасывает сессию при ошибке сервера 5xx", async () => {
-    mocked.fetchMe.mockRejectedValue(new ApiError(503, "Service unavailable"));
-
-    await useAuthStore.getState().hydrate();
+  it("демо-вход сохраняет локального пользователя", async () => {
+    await useAuthStore.getState().signIn("demo");
 
     expect(useAuthStore.getState().status).toBe("authenticated");
-    expect(mocked.clearTokens).not.toHaveBeenCalled();
+    expect(mockedUser.saveStoredUser).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "demo-user" }),
+    );
+    expect(mockedVk.startVkAuth).not.toHaveBeenCalled();
+  });
+
+  it("ошибка возрастного гейта не пускает в приложение", async () => {
+    mockedVk.startVkAuth.mockRejectedValue(
+      new vk.VkAuthError("age_restricted"),
+    );
+
+    await useAuthStore.getState().signIn("vk");
+
+    expect(useAuthStore.getState().status).toBe("anonymous");
+    expect(useAuthStore.getState().error).toContain("18 лет");
+  });
+
+  it("после выхода удаляет профиль с устройства", async () => {
+    useAuthStore.setState({
+      status: "authenticated",
+      user: USER,
+      error: null,
+    });
+
+    await useAuthStore.getState().signOut();
+
+    expect(mockedUser.saveStoredUser).toHaveBeenCalledWith(null);
+    expect(useAuthStore.getState().status).toBe("anonymous");
+    expect(useAuthStore.getState().user).toBeNull();
   });
 });
