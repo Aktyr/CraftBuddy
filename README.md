@@ -143,6 +143,19 @@ npx eas-cli@latest build -p android --profile preview    # APK для прове
 npx eas-cli@latest build -p android --profile production # AAB для Play
 ```
 
+Если аккаунт Expo создан через Google и пароля нет, вместо `login` используйте
+access token: создайте его на `https://expo.dev/settings/access-tokens` и задайте
+`EXPO_TOKEN` в терминале (Windows PowerShell):
+
+```powershell
+$env:EXPO_TOKEN = "expo_..."
+npx eas-cli@latest whoami
+npx eas-cli@latest init
+npx eas-cli@latest build -p android --profile preview
+```
+
+`eas login` и `eas build` работают из терминала, сайт expo.dev для них не нужен.
+
 Перед релизной сборкой задайте `EXPO_PUBLIC_VK_CLIENT_ID`. `EXPO_PUBLIC_API_URL`
 оставьте пустым — приложение будет полностью локальным.
 
