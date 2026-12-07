@@ -17,6 +17,7 @@ from ..db import get_db
 from ..models import AuthTicket, PkceSession, Profile, User, now_ms
 from ..redirects import ReturnUrlError, resolve_return_url
 from ..schemas import (
+    NativeAuthRequest,
     RefreshRequest,
     StartRequest,
     StartResponse,
@@ -227,6 +228,44 @@ def exchange_ticket(payload: TicketRequest, db: Session = Depends(get_db)) -> To
 
     if user is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown user")
+    return _tokens(db, user)
+
+
+@router.post("/vk/native", response_model=TokenResponse)
+async def native_login(
+    payload: NativeAuthRequest, db: Session = Depends(get_db)
+) -> TokenResponse:
+    """Вход из нативного VK ID SDK: обмен кода и проверка возраста на сервере.
+
+    PKCE-параметры генерирует клиент, но обмен кода выполняет сервер.
+    VK привязывает access token к IP того, кто его получил, поэтому дату
+    рождения можно запросить только здесь — на клиенте она не проверяется.
+    """
+    if not settings.vk_client_id:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Реальный вход через VK не настроен: задайте VK_CLIENT_ID",
+        )
+
+    try:
+        access_token = await vk.exchange_code(
+            payload.code,
+            payload.code_verifier,
+            payload.device_id,
+            redirect_uri=vk.native_redirect_uri(),
+            state=payload.state,
+        )
+        vk_user = await vk.fetch_user(access_token, payload.device_id)
+    except vk.VkError:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "vk_unavailable")
+
+    birthday = parse_birthday(vk_user.birthday)
+    if birthday is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "birthday_required")
+    if not is_adult(birthday, date.today()):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "age_restricted")
+
+    user = _upsert_user(db, vk_user)
     return _tokens(db, user)
 
 

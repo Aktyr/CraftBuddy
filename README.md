@@ -73,6 +73,52 @@ npm start
 в релизной сборке скрыта. Адрес API задаётся переменной `EXPO_PUBLIC_API_URL`; без
 неё клиент берёт хост dev-сервера и порт 8000. Подробности — в `server/README.md`.
 
+### Нативный вход и сборка для Google Play
+
+В Expo Go и вебе VK открывается в браузере. В Android-сборке для Google Play
+используется нативный VK ID SDK: он возвращает код авторизации, сервер меняет его
+на токен и проверяет возраст. После первого успешного входа профиль сохраняется
+локально, поэтому приложение открывается и без сети; сессия сбрасывается только
+при ответе `401`.
+
+Подготовка:
+
+1. Создайте Android-приложение в кабинете VK ID (`https://id.vk.ru/business/go`)
+   с пакетом `com.aktyr.craftbuddy`.
+2. Сохраните `client_id` и `client_secret`.
+3. Добавьте их в EAS как переменные окружения:
+
+   ```bash
+   npx eas-cli@latest login
+   npx eas-cli@latest init
+   npx eas-cli@latest env:create --name VKID_CLIENT_ID \
+     --value <client_id> --environment development --visibility plaintext
+   npx eas-cli@latest env:create --name VKID_CLIENT_SECRET \
+     --value <client_secret> --environment development --visibility secret
+   ```
+
+   Для релизной сборки повторите с `--environment production`.
+
+4. Соберите dev-клиент:
+
+   ```bash
+   npx eas-cli@latest build -p android --profile development
+   ```
+
+5. Установите APK на телефон и запустите `npx expo start --dev-client`.
+
+Для сборки задайте адрес API в `EXPO_PUBLIC_API_URL` (публичный HTTPS). Без него
+приложение будет искать API рядом с dev-сервером, а на телефоне это не сработает
+для релизной сборки.
+
+Config plugin `plugins/withVkId.js` на prebuild добавляет maven-репозиторий VK ID и
+Manifest Placeholders. Если переменные не заданы, prebuild падает с подсказкой, а не
+с ошибкой слияния манифестов.
+
+Для релиза в Play Console нужен SHA-1 ключа подписи. После первой загрузки AAB
+возьмите его в Play Console → App integrity → App signing и добавьте в настройки
+Android-приложения VK ID. Для dev-сборки SHA-1 печатает `eas credentials`.
+
 ## Установка
 
 ```bash
@@ -138,6 +184,10 @@ src/
 ├── store/                  # Zustand-стор
 ├── types/                  # TypeScript-типы
 └── data/                   # Статические данные (beers.json)
+
+modules/craftbuddy-vk/      # Локальный Expo-модуль нативного VK ID SDK
+plugins/withVkId.js         # Manifest Placeholders и maven-репозиторий VK ID
+eas.json                    # Профили EAS Build (dev / preview / production)
 ```
 
 ## Ключевые бизнес-правила

@@ -1,0 +1,10 @@
+{
+  "name": "craftbuddy-vk",
+  "version": "0.1.0",
+  "description": "Нативный вход через VK ID SDK для сборки CraftBuddy под Android",
+  "main": "src/index.ts",
+  "private": true,
+  "peerDependencies": {
+    "expo": "*"
+  }
+}

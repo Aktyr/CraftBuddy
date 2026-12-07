@@ -129,6 +129,19 @@ class TicketRequest(ApiModel):
     ticket: str = Field(min_length=8, max_length=64)
 
 
+class NativeAuthRequest(ApiModel):
+    """Код от VK ID Android SDK вместе с PKCE-параметрами клиента.
+
+    ``device_id`` и ``state`` приходят из callback ``onAuthCode``; сервер
+    использует их при обмене кода на access token.
+    """
+
+    code: str = Field(min_length=8, max_length=512)
+    code_verifier: str = Field(min_length=43, max_length=128)
+    device_id: str = Field(min_length=1, max_length=128)
+    state: str | None = Field(default=None, max_length=128)
+
+
 class RefreshRequest(ApiModel):
     refresh_token: str
 

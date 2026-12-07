@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.aktyr.craftbuddy",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -40,7 +41,8 @@
         {
           "cameraPermission": "CraftBuddy использует камеру для сканирования штрихкодов пива"
         }
-      ]
+      ],
+      "./plugins/withVkId"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -6,6 +6,7 @@ import { BeerType, GlassId, TasteTag } from "../types";
 import { expoGoHost, nativeAuthReturnUrl } from "./authRedirect";
 
 const TOKENS_KEY = "craftbuddy-auth-tokens";
+const USER_KEY = "craftbuddy-auth-user";
 
 export interface AuthTokens {
   accessToken: string;
@@ -139,6 +140,29 @@ export function clearTokens(): Promise<void> {
   return setTokens(null);
 }
 
+/**
+ * Профиль последнего успешного входа.
+ *
+ * Нужен офлайн-старту: без сервера приложение не может проверить токен, но
+ * пользователь должен остаться в своей сессии и видеть локальные данные.
+ */
+export async function loadStoredUser(): Promise<ApiUser | null> {
+  try {
+    const raw = await AsyncStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as ApiUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveStoredUser(user: ApiUser | null): Promise<void> {
+  if (user) {
+    await AsyncStorage.setItem(USER_KEY, JSON.stringify(user));
+  } else {
+    await AsyncStorage.removeItem(USER_KEY);
+  }
+}
+
 async function rawRequest(
   path: string,
   init: RequestInit,
@@ -209,6 +233,7 @@ async function refreshTokens(): Promise<AuthTokens> {
       refreshToken: data.refreshToken,
     };
     await setTokens(next);
+    await saveStoredUser(data.user);
     return next;
   })().finally(() => {
     refreshPromise = null;
@@ -311,6 +336,40 @@ export function startVk(
 }
 
 /**
+ * Данные, которые нативный VK ID SDK отдаёт после обмена кода на бэкенде:
+ * код авторизации и PKCE-параметры, сгенерированные на устройстве.
+ */
+export interface NativeAuthCode {
+  code: string;
+  codeVerifier: string;
+  deviceId: string;
+  state?: string | null;
+}
+
+/**
+ * Обмен кода нативного VK ID SDK на сессию CraftBuddy.
+ *
+ * Access token VK привязан к IP сервера, поэтому обмен и проверка возраста
+ * выполняются на бэкенде, а не на устройстве.
+ */
+export async function exchangeNativeCode(
+  payload: NativeAuthCode,
+): Promise<AuthResponse> {
+  const response = await apiRequest<AuthResponse>("/auth/vk/native", {
+    method: "POST",
+    body: payload,
+    auth: false,
+  });
+
+  await setTokens({
+    accessToken: response.accessToken,
+    refreshToken: response.refreshToken,
+  });
+  await saveStoredUser(response.user);
+  return response;
+}
+
+/**
  * Обмен одноразового тикета на токены.
  *
  * Один и тот же возврат после VK могут обработать сразу два пути:
@@ -347,6 +406,7 @@ export function exchangeTicket(ticket: string): Promise<AuthResponse> {
       accessToken: response.accessToken,
       refreshToken: response.refreshToken,
     });
+    await saveStoredUser(response.user);
     ticketResults.set(ticket, {
       response,
       expiresAt: Date.now() + TICKET_RESULT_TTL_MS,
