@@ -28,6 +28,9 @@ export default function AppHeader({
 }: Props) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Ширина боковых зон одинакова, поэтому заголовок остаётся по центру даже
+  // с двумя действиями справа. Иначе иконки наезжали на название экрана.
+  const sideWidth = Math.max(56, (rightActions?.length ?? 0) * 40 + 8);
   return (
     <View
       style={[
@@ -38,7 +41,7 @@ export default function AppHeader({
         },
       ]}
     >
-      <View style={styles.left}>
+      <View style={[styles.left, { width: sideWidth }]}>
         {isHome ? (
           <Pressable
             onPress={onMenuPress}
@@ -76,7 +79,7 @@ export default function AppHeader({
           {title}
         </Text>
       </View>
-      <View style={styles.right}>
+      <View style={[styles.right, { width: sideWidth }]}>
         {rightActions?.map((action) => (
           <Pressable
             key={action.key}
@@ -106,9 +109,9 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   left: {
-    width: 56,
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "center",
+    paddingLeft: 8,
   },
   center: {
     flex: 1,
@@ -116,7 +119,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   right: {
-    width: 56,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",

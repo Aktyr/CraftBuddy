@@ -43,14 +43,14 @@ const FOAM_HEIGHT = 13;
 /** Полный подъём пузырька от дна до поверхности. */
 const BUBBLE_RISE_MS = 2600;
 
-/** Пузырьки в пиве: phase разводит их по времени, чтобы они не всплывали синхронно. */
+/** Пузырьки в пиве: phase разводит их по времени и высоте, speed задаёт разную скорость подъёма. */
 const BUBBLES = [
-  { cx: 42, radius: 2.1, phase: 0 },
-  { cx: 52, radius: 1.4, phase: 0.16 },
-  { cx: 58, radius: 2.5, phase: 0.33 },
-  { cx: 46, radius: 1.2, phase: 0.49 },
-  { cx: 55, radius: 1.8, phase: 0.66 },
-  { cx: 49, radius: 1.5, phase: 0.82 },
+  { cx: 42, radius: 2.1, phase: 0, speed: 1 },
+  { cx: 52, radius: 1.4, phase: 0.16, speed: 2 },
+  { cx: 58, radius: 2.5, phase: 0.33, speed: 1 },
+  { cx: 46, radius: 1.2, phase: 0.49, speed: 3 },
+  { cx: 55, radius: 1.8, phase: 0.66, speed: 1 },
+  { cx: 49, radius: 1.5, phase: 0.82, speed: 2 },
 ];
 
 /**
@@ -319,12 +319,14 @@ interface BubbleProps {
   radius: number;
   /** Сдвиг по фазе, чтобы пузырьки всплывали вразнобой. */
   phase: number;
+  /** Целое число: за один оборот прогресса пузырёк проходит столько циклов. */
+  speed: number;
   fillLevel: SharedValue<number>;
   progress: SharedValue<number>;
 }
 
 /** Пузырёк поднимается от дна к поверхности и гаснет у кромки пены. */
-function Bubble({ cx, radius, phase, fillLevel, progress }: BubbleProps) {
+function Bubble({ cx, radius, phase, speed, fillLevel, progress }: BubbleProps) {
   const animatedProps = useAnimatedProps(() => {
     const surface = GLASS_TOP + GLASS_INNER_HEIGHT - fillLevel.value;
     const floor = GLASS_TOP + GLASS_INNER_HEIGHT - 6;
@@ -332,12 +334,17 @@ function Bubble({ cx, radius, phase, fillLevel, progress }: BubbleProps) {
     // до поверхности и выглядел «застрявшим» у верха.
     const ceiling = surface + 1;
     const travel = Math.max(0, floor - ceiling);
-    const t = (progress.value + phase) % 1;
-    // Мягко появляется у дна и быстро гаснет в последние 12% подъёма.
-    const fadeIn = Math.min(1, t / 0.08);
-    const fadeOut = t > 0.88 ? Math.max(0, (1 - t) / 0.12) : 1;
+    // Умножение на целое число сохраняет бесшовность: при переходе прогресса
+    // из 1 в 0 модуль даёт то же значение, поэтому пузырьки не «прыгают».
+    const t = (progress.value * speed + phase) % 1;
+    // Мягко появляется у дна и плавно гаснет в верхней четверти подъёма.
+    const fadeIn = Math.min(1, t / 0.12);
+    const fadeOut = t > 0.75 ? Math.max(0, (1 - t) / 0.25) : 1;
+    // Лёгкое покачивание по горизонтали: подъём выглядит живым, а не рельсовым.
+    const sway = Math.sin(t * Math.PI * 2) * 0.7;
 
     return {
+      cx: cx + sway,
       cy: floor - travel * t,
       opacity: fillLevel.value > 12 ? 0.55 * Math.min(fadeIn, fadeOut) : 0,
     };
@@ -409,28 +416,35 @@ export default function BeerGlass({
       )
     : 0;
 
+  // Цикл пузырьков не привязан к фокусу: при возврате на экран он продолжается
+  // с той же точки, а не начинается заново. Фазы и скорости разводят пузырьки,
+  // поэтому переход прогресса из 1 в 0 незаметен.
   useEffect(() => {
-    if (!isFocused || reducedMotion) {
+    if (reducedMotion) {
       cancelAnimation(bubbleProgress);
-      bubbleProgress.value = 0.45;
+      bubbleProgress.value = 0.35;
       return;
     }
 
+    bubbleProgress.value = 0;
     bubbleProgress.value = withRepeat(
       withTiming(1, { duration: BUBBLE_RISE_MS, easing: Easing.linear }),
       -1,
       false,
     );
     return () => cancelAnimation(bubbleProgress);
-  }, [bubbleProgress, isFocused, reducedMotion]);
+  }, [bubbleProgress, reducedMotion]);
 
   useEffect(() => {
     if (!isFocused) {
+      // Пока экран скрыт, сразу доводим уровень до цели: при возврате бокал
+      // уже полный, без повторного наливания и «прыжка» пузырьков. Первый
+      // показ не трогаем — иначе не будет анимации наполнения.
       cancelAnimation(fillLevel);
-      fillLevel.value = 0;
-      // При возврате на экран наливаем заново, как при первом показе
-      isFirstFill.current = true;
-      previousFillRef.current = 0;
+      if (!isFirstFill.current) {
+        fillLevel.value = targetFill;
+        previousFillRef.current = targetFill;
+      }
       onPourStateChangeRef.current?.(false);
       return;
     }
@@ -498,6 +512,7 @@ export default function BeerGlass({
               cx={bubble.cx}
               radius={bubble.radius}
               phase={bubble.phase}
+              speed={bubble.speed}
               fillLevel={fillLevel}
               progress={bubbleProgress}
             />

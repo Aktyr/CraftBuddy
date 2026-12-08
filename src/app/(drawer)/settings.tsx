@@ -3,9 +3,11 @@ import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
+import InfoModal from "../../components/InfoModal";
 import { patchProfile } from "../../lib/api";
-import { confirmDestructiveAsync, showInfo } from "../../lib/dialog";
+import { confirmDestructiveAsync } from "../../lib/dialog";
 import { SERVER_ENABLED } from "../../lib/server";
 import { resetRemoteHistory } from "../../lib/sync";
 import { colors } from "../../lib/theme";
@@ -15,11 +17,17 @@ import { Gender } from "../../types";
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { profile, setProfile, resetAll } = useAppStore();
   const user = useAuthStore((s) => s.user);
   const signOut = useAuthStore((s) => s.signOut);
   const [weight, setWeight] = useState(profile?.weightKg ?? 70);
   const [gender, setGender] = useState<Gender>(profile?.gender ?? "male");
+  const [info, setInfo] = useState<{
+    title: string;
+    message: string;
+    icon: "checkmark" | "cloud-offline";
+  } | null>(null);
   const version = Constants.expoConfig?.version ?? "1.0.0";
 
   // Синхронизация локальных состояний с профилем при его изменении извне
@@ -36,20 +44,30 @@ export default function SettingsScreen() {
     setProfile(next);
 
     if (!SERVER_ENABLED) {
-      showInfo("Сохранено", "Профиль обновлён.");
+      setInfo({
+        title: "Сохранено",
+        message: "Профиль обновлён.",
+        icon: "checkmark",
+      });
       return;
     }
 
     try {
       await patchProfile({ weightKg: next.weightKg, gender: next.gender });
-      showInfo("Сохранено", "Профиль обновлён и синхронизирован.");
+      setInfo({
+        title: "Сохранено",
+        message: "Профиль обновлён и синхронизирован.",
+        icon: "checkmark",
+      });
     } catch {
       // Офлайн — не блокируем: локальный профиль уже сохранён,
       // сервер догонит при следующем изменении
-      showInfo(
-        "Сохранено на устройстве",
-        "Сервер недоступен. Профиль отправится, когда появится сеть.",
-      );
+      setInfo({
+        title: "Сохранено на устройстве",
+        message:
+          "Сервер недоступен. Профиль отправится, когда появится сеть.",
+        icon: "cloud-offline",
+      });
     }
   };
 
@@ -66,10 +84,12 @@ export default function SettingsScreen() {
       try {
         await resetRemoteHistory(user.id);
       } catch {
-        showInfo(
-          "Сервер недоступен",
-          "Не удалось удалить историю на сервере. Попробуйте ещё раз с сетью.",
-        );
+        setInfo({
+          title: "Сервер недоступен",
+          message:
+            "Не удалось удалить историю на сервере. Попробуйте ещё раз с сетью.",
+          icon: "cloud-offline",
+        });
         return;
       }
     }
@@ -100,7 +120,12 @@ export default function SettingsScreen() {
   return (
     <View style={styles.container}>
       <AppHeader title="Настройки" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + 24 },
+        ]}
+      >
         <View style={styles.account}>
           <Text style={styles.accountLabel}>Аккаунт VK ID</Text>
           <Text style={styles.accountName}>
@@ -160,6 +185,13 @@ export default function SettingsScreen() {
 
         <Text style={styles.version}>CraftBuddy v{version}</Text>
       </ScrollView>
+      <InfoModal
+        visible={info !== null}
+        title={info?.title ?? ""}
+        message={info?.message}
+        icon={info?.icon}
+        onClose={() => setInfo(null)}
+      />
     </View>
   );
 }

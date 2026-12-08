@@ -1,13 +1,11 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
 import BeerGlass from "../../components/BeerGlass";
-import {
-  COMPANION_SKINS,
-  CompanionPalette,
-  CompanionSkin,
-} from "../../lib/companionVisual";
+import CompanionCat from "../../components/CompanionCat";
+import { CompanionSkin } from "../../lib/companionVisual";
 import { GLASSES } from "../../lib/constants";
 import { colors } from "../../lib/theme";
 import { useAppStore } from "../../store/useAppStore";
@@ -21,44 +19,9 @@ const CAT_SKINS: { id: CompanionSkin; label: string }[] = [
   { id: "tuxedo", label: "Смокинг" },
 ];
 
-/** Миниатюра окраса: голова кота с ушами, глазами и носом. */
-function CatSwatch({ palette }: { palette: CompanionPalette }) {
-  return (
-    <View style={styles.catPreview}>
-      <View
-        style={[
-          styles.ear,
-          styles.earLeft,
-          { backgroundColor: palette.body, borderColor: palette.detail },
-        ]}
-      />
-      <View
-        style={[
-          styles.ear,
-          styles.earRight,
-          { backgroundColor: palette.body, borderColor: palette.detail },
-        ]}
-      />
-      <View
-        style={[
-          styles.catHead,
-          { backgroundColor: palette.body, borderColor: palette.detail },
-        ]}
-      >
-        <View style={[styles.catEye, { backgroundColor: palette.eye }]}>
-          <View style={[styles.catPupil, { backgroundColor: palette.pupil }]} />
-        </View>
-        <View style={[styles.catEye, { backgroundColor: palette.eye }]}>
-          <View style={[styles.catPupil, { backgroundColor: palette.pupil }]} />
-        </View>
-        <View style={[styles.catNose, { backgroundColor: palette.nose }]} />
-      </View>
-    </View>
-  );
-}
-
 export default function SkinsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const profile = useAppStore((s) => s.profile);
   const setProfile = useAppStore((s) => s.setProfile);
   const [selectedGlass, setSelectedGlass] = useState<GlassId>(
@@ -118,14 +81,20 @@ export default function SkinsScreen() {
         <View style={styles.grid}>
           {CAT_SKINS.map((cat) => {
             const active = selectedCat === cat.id;
-            const palette = COMPANION_SKINS[cat.id];
             return (
               <Pressable
                 key={cat.id}
                 style={[styles.card, active && styles.cardActive]}
                 onPress={() => setSelectedCat(cat.id)}
               >
-                <CatSwatch palette={palette} />
+                <View style={styles.catPreview} pointerEvents="none">
+                  <CompanionCat
+                    state="idle"
+                    size={72}
+                    skin={cat.id}
+                    animated={false}
+                  />
+                </View>
                 <Text style={[styles.label, active && styles.labelActive]}>
                   {cat.label}
                 </Text>
@@ -133,11 +102,20 @@ export default function SkinsScreen() {
             );
           })}
         </View>
+      </ScrollView>
 
+      {/* Кнопка живёт в отдельном футере: она не уезжает под системную
+          навигацию и остаётся доступной на любой высоте контента. */}
+      <View
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom, 16) },
+        ]}
+      >
         <Pressable style={styles.saveBtn} onPress={handleSave}>
           <Text style={styles.saveBtnText}>Сохранить</Text>
         </Pressable>
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -184,54 +162,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 8,
   },
-  /** Миниатюра кота: уши выглядывают из-за головы. */
+  /** Миниатюра кота: тот же SVG, что и на главной, но без анимации. */
   catPreview: {
-    width: 64,
-    height: 64,
+    width: 72,
+    height: 72,
     marginBottom: 8,
     alignItems: "center",
-    justifyContent: "flex-end",
-  },
-  ear: {
-    position: "absolute",
-    top: 5,
-    width: 20,
-    height: 20,
-    borderWidth: 2,
-    borderRadius: 4,
-    transform: [{ rotate: "45deg" }],
-  },
-  earLeft: { left: 10 },
-  earRight: { right: 10 },
-  catHead: {
-    width: 60,
-    height: 54,
-    borderRadius: 27,
-    borderWidth: 2,
-    flexDirection: "row",
-    alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    paddingTop: 4,
-  },
-  catEye: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  catPupil: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  catNose: {
-    position: "absolute",
-    bottom: 9,
-    width: 7,
-    height: 5,
-    borderRadius: 3,
   },
   label: {
     fontSize: 14,
@@ -241,6 +178,13 @@ const styles = StyleSheet.create({
   labelActive: {
     color: colors.textPrimary,
     fontWeight: "700",
+  },
+  footer: {
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderWarm,
+    backgroundColor: colors.bg,
   },
   saveBtn: {
     paddingVertical: 16,

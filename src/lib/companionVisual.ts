@@ -18,6 +18,8 @@ export interface CompanionExpression {
   sweat: boolean;
   /** Звёзды вокруг головы на повышении уровня. */
   stars: boolean;
+  /** Непрозрачность румяных щёчек: 0 — нет, 1 — ярко. */
+  blush: number;
 }
 
 const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
@@ -28,6 +30,7 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "none",
     sweat: false,
     stars: false,
+    blush: 0.22,
   },
   happy: {
     eyeOpen: 0.55,
@@ -36,6 +39,7 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "smile",
     sweat: false,
     stars: false,
+    blush: 0.5,
   },
   cheerful: {
     eyeOpen: 0.35,
@@ -44,6 +48,7 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "smile",
     sweat: false,
     stars: false,
+    blush: 0.62,
   },
   warning: {
     eyeOpen: 0.75,
@@ -52,6 +57,7 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "frown",
     sweat: true,
     stars: false,
+    blush: 0.18,
   },
   critical: {
     eyeOpen: 1.15,
@@ -60,6 +66,7 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "open",
     sweat: false,
     stars: false,
+    blush: 0.12,
   },
   forecast: {
     eyeOpen: 0.9,
@@ -68,6 +75,7 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "frown",
     sweat: true,
     stars: false,
+    blush: 0.2,
   },
   levelUp: {
     eyeOpen: 0.4,
@@ -76,6 +84,7 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "smile",
     sweat: false,
     stars: true,
+    blush: 0.55,
   },
 };
 
@@ -96,43 +105,54 @@ export interface CompanionPalette {
   tongue: string;
   /** Цвет усов и других мелких деталей. */
   detail: string;
+  /** Цвет румянца на щеках. */
+  blush: string;
 }
 
+/**
+ * Окрасы подобраны так, чтобы даже силуэт головы отличался: тёплый серый
+ * табби, рыжий, снежный и чёрный смокинг с белой манишкой. Глаза тоже
+ * контрастные — зелёные, янтарные и голубые.
+ */
 export const COMPANION_SKINS: Record<CompanionSkin, CompanionPalette> = {
   classic: {
-    body: "#0C090A",
-    belly: "#FFFFFF",
-    eye: "#F2D267",
-    pupil: "#0C090A",
-    nose: "#C68282",
-    tongue: "#CD6095",
-    detail: "#0C090A",
+    body: "#8D919B",
+    belly: "#F7F1E6",
+    eye: "#9ACD6B",
+    pupil: "#233024",
+    nose: "#D98C8C",
+    tongue: "#C96B8E",
+    detail: "#5B6270",
+    blush: "#F0A3A3",
   },
   ginger: {
     body: "#D97706",
     belly: "#FEF3C7",
-    eye: "#FDE68A",
+    eye: "#F7D154",
     pupil: "#3F2410",
     nose: "#C68282",
     tongue: "#CD6095",
-    detail: "#7C2D12",
+    detail: "#92400E",
+    blush: "#F28B82",
   },
   snow: {
-    body: "#E7E5E4",
+    body: "#E9E4DC",
     belly: "#FFFFFF",
-    eye: "#93C5FD",
-    pupil: "#1F2937",
-    nose: "#F9A8D4",
+    eye: "#7FB5E8",
+    pupil: "#2B3A4A",
+    nose: "#F2A0B8",
     tongue: "#F472B6",
-    detail: "#6B7280",
+    detail: "#A8A29E",
+    blush: "#F7A8B8",
   },
   tuxedo: {
-    body: "#111827",
+    body: "#1F232B",
     belly: "#FFFFFF",
-    eye: "#FCD34D",
-    pupil: "#111827",
-    nose: "#C68282",
+    eye: "#F5C542",
+    pupil: "#121212",
+    nose: "#E8A0A0",
     tongue: "#CD6095",
     detail: "#111827",
+    blush: "#E58A8A",
   },
 };

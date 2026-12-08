@@ -7,6 +7,7 @@ import * as Haptics from "expo-haptics";
 import { useFocusEffect, useRouter } from "expo-router";
 import { ComponentProps, useCallback, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { findBeerByBarcode } from "../lib/beers";
 import { colors } from "../lib/theme";
 import { useAppStore } from "../store/useAppStore";
@@ -25,6 +26,7 @@ const CAMERA_MOUNT_DELAY_MS = 250;
 /** Экран сканирования штрихкода с переходом на предзаполненный чекин. */
 export default function ScannerScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraMounted, setCameraMounted] = useState(false);
   const scannedRef = useRef(false);
@@ -137,7 +139,7 @@ export default function ScannerScreen() {
           onBarcodeScanned={handleBarcodeScanned}
         />
       )}
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, { bottom: insets.bottom + 32 }]}>
         <Text style={styles.hint}>Наведите камеру на штрихкод бутылки</Text>
         <Pressable style={styles.cancelBtn} onPress={() => router.back()}>
           <Text style={styles.cancelBtnText}>Отмена</Text>
@@ -167,7 +169,6 @@ const styles = StyleSheet.create({
   cancelText: { color: "#9CA3AF", fontSize: 14 },
   overlay: {
     position: "absolute",
-    bottom: 48,
     left: 0,
     right: 0,
     alignItems: "center",

@@ -8,6 +8,7 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withRepeat,
   withSequence,
   withSpring,
@@ -98,6 +99,14 @@ const MOUTH = { cx: 4520, cy: 1640 };
 const SWEAT = `M 4709 1360 C 4720 1382 4726 1394 4726 1404 A 17 17 0 0 1 4692 1404 C 4692 1394 4698 1382 4709 1360 Z`;
 const STAR = `M 0 -1 L 0.22 -0.22 L 1 0 L 0.22 0.22 L 0 1 L -0.22 0.22 L -1 0 L -0.22 -0.22 Z`;
 
+/** Румяные щёчки под глазами: мягкие эллипсы, как в аниме. */
+const BLUSH = {
+  left: { cx: 4362, cy: 1600 },
+  right: { cx: 4682, cy: 1600 },
+  rx: 34,
+  ry: 22,
+};
+
 /** Цвет звёзд на повышении уровня. */
 const STAR_COLOR = "#F59E0B";
 
@@ -111,13 +120,13 @@ const LIMB_MOTION: Record<
   CompanionState,
   { tail: number; arm: number; head: number; duration: number }
 > = {
-  idle: { tail: 9, arm: 4, head: 2, duration: 2000 },
-  happy: { tail: 20, arm: 10, head: 4, duration: 650 },
-  cheerful: { tail: 26, arm: 14, head: 5, duration: 480 },
-  warning: { tail: 7, arm: 4, head: 2, duration: 900 },
-  critical: { tail: 16, arm: 6, head: 3, duration: 300 },
-  forecast: { tail: 5, arm: 3, head: 2, duration: 1400 },
-  levelUp: { tail: 30, arm: 16, head: 6, duration: 400 },
+  idle: { tail: 8, arm: 3, head: 1.5, duration: 2400 },
+  happy: { tail: 18, arm: 8, head: 3, duration: 900 },
+  cheerful: { tail: 24, arm: 12, head: 4, duration: 700 },
+  warning: { tail: 5, arm: 3, head: 0, duration: 1600 },
+  critical: { tail: 12, arm: 5, head: 0, duration: 900 },
+  forecast: { tail: 5, arm: 2, head: 2, duration: 2000 },
+  levelUp: { tail: 26, arm: 14, head: 5, duration: 500 },
 };
 
 interface Props {
@@ -127,6 +136,8 @@ interface Props {
   skin?: CompanionSkin;
   /** Идёт наливание: кот наклоняется к бокалу и двигается быстрее. */
   pouring?: boolean;
+  /** Статичная миниатюра: анимации и мигание выключены. */
+  animated?: boolean;
 }
 
 function Eye({
@@ -197,6 +208,7 @@ export default function CompanionCat({
   size = 124,
   skin = "classic",
   pouring = false,
+  animated = true,
 }: Props) {
   const palette = COMPANION_SKINS[skin];
   const expression = getCompanionExpression(state);
@@ -228,7 +240,7 @@ export default function CompanionCat({
     cancelAnimation(armSwing);
     cancelAnimation(headTilt);
 
-    if (!isFocused || reducedMotion) {
+    if (!animated || !isFocused || reducedMotion) {
       bob.value = 0;
       tilt.value = 0;
       scale.value = 1;
@@ -282,9 +294,10 @@ export default function CompanionCat({
       case "idle":
         bob.value = withTiming(0, { duration: 200 });
         tilt.value = withTiming(0, { duration: 200 });
+        // Спокойное дыхание: кот не «дёргается», а мягко покачивается.
         scale.value = withRepeat(
-          withTiming(1.015, {
-            duration: 1800,
+          withTiming(1.018, {
+            duration: 2200,
             easing: Easing.inOut(Easing.quad),
           }),
           -1,
@@ -296,11 +309,13 @@ export default function CompanionCat({
         tilt.value = withTiming(0, { duration: 200 });
         bob.value = withRepeat(
           withSequence(
-            withTiming(-5, {
-              duration: 180,
+            withTiming(-4, {
+              duration: 220,
               easing: Easing.out(Easing.quad),
             }),
-            withTiming(0, { duration: 220, easing: Easing.in(Easing.quad) }),
+            withTiming(0, { duration: 260, easing: Easing.in(Easing.quad) }),
+            // Пауза между прыжками: без неё кот выглядит заведённым.
+            withDelay(500, withTiming(0, { duration: 1 })),
           ),
           -1,
           false,
@@ -310,45 +325,54 @@ export default function CompanionCat({
         scale.value = withTiming(1, { duration: 200 });
         bob.value = withRepeat(
           withSequence(
-            withTiming(-8, {
-              duration: 220,
+            withTiming(-7, {
+              duration: 240,
               easing: Easing.out(Easing.quad),
             }),
-            withTiming(0, { duration: 260, easing: Easing.in(Easing.quad) }),
+            withTiming(0, { duration: 280, easing: Easing.in(Easing.quad) }),
+            withDelay(220, withTiming(0, { duration: 1 })),
           ),
           -1,
           false,
         );
         tilt.value = withRepeat(
-          withTiming(3, { duration: 700, easing: Easing.inOut(Easing.sin) }),
+          withTiming(3, { duration: 800, easing: Easing.inOut(Easing.sin) }),
           -1,
           true,
         );
         break;
       case "warning":
         bob.value = withTiming(0, { duration: 200 });
+        tilt.value = withTiming(0, { duration: 200 });
         scale.value = withTiming(1, { duration: 200 });
-        tilt.value = withRepeat(
+        // Медленное «нет» с паузами вместо быстрой тряски: так кот
+        // показывает тревогу, а не панику.
+        headTilt.value = withRepeat(
           withSequence(
-            withTiming(-4, { duration: 120 }),
-            withTiming(4, { duration: 120 }),
+            withTiming(-6, { duration: 450, easing: Easing.inOut(Easing.sin) }),
+            withDelay(
+              300,
+              withTiming(6, { duration: 500, easing: Easing.inOut(Easing.sin) }),
+            ),
+            withDelay(
+              300,
+              withTiming(0, { duration: 450, easing: Easing.inOut(Easing.sin) }),
+            ),
+            withDelay(1100, withTiming(0, { duration: 1 })),
           ),
           -1,
-          true,
+          false,
         );
         break;
       case "critical":
         bob.value = withTiming(0, { duration: 200 });
-        tilt.value = withRepeat(
-          withSequence(
-            withTiming(-3, { duration: 100 }),
-            withTiming(3, { duration: 100 }),
-          ),
-          -1,
-          true,
-        );
+        tilt.value = withTiming(0, { duration: 200 });
+        // Частое дыхание и широко раскрытые глаза передают тревогу без тряски.
         scale.value = withRepeat(
-          withTiming(1.03, { duration: 300, easing: Easing.inOut(Easing.quad) }),
+          withTiming(1.045, {
+            duration: 650,
+            easing: Easing.inOut(Easing.quad),
+          }),
           -1,
           true,
         );
@@ -356,8 +380,10 @@ export default function CompanionCat({
       case "forecast":
         bob.value = withTiming(0, { duration: 200 });
         scale.value = withTiming(1, { duration: 200 });
-        tilt.value = withRepeat(
-          withTiming(-3, { duration: 800, easing: Easing.inOut(Easing.sin) }),
+        tilt.value = withTiming(0, { duration: 200 });
+        // Взгляд в сторону и медленный наклон: кот «прикидывает» последствия.
+        headTilt.value = withRepeat(
+          withTiming(-3, { duration: 1600, easing: Easing.inOut(Easing.sin) }),
           -1,
           true,
         );
@@ -378,6 +404,7 @@ export default function CompanionCat({
         break;
     }
   }, [
+    animated,
     armSwing,
     bob,
     headTilt,
@@ -391,7 +418,7 @@ export default function CompanionCat({
   ]);
 
   useEffect(() => {
-    if (!isFocused || reducedMotion) {
+    if (!animated || !isFocused || reducedMotion) {
       setBlink(false);
       return;
     }
@@ -417,7 +444,7 @@ export default function CompanionCat({
       clearTimeout(openTimer);
       if (closeTimer) clearTimeout(closeTimer);
     };
-  }, [isFocused, reducedMotion, state]);
+  }, [animated, isFocused, reducedMotion, state]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
@@ -516,6 +543,25 @@ export default function CompanionCat({
         <AnimatedG animatedProps={headProps}>
           <Path d={WHISKERS} transform="matrix(-0.33664776,0,0,-0.32289901,4364.3322,1910.206)" fill={palette.detail} />
           <Path d={HEAD} fill={palette.body} />
+          {/* Румянец рисуем до морды, чтобы её край мягко перекрывал щёки. */}
+          {expression.blush > 0 && (
+            <G opacity={expression.blush}>
+              <Ellipse
+                cx={BLUSH.left.cx}
+                cy={BLUSH.left.cy}
+                rx={BLUSH.rx}
+                ry={BLUSH.ry}
+                fill={palette.blush}
+              />
+              <Ellipse
+                cx={BLUSH.right.cx}
+                cy={BLUSH.right.cy}
+                rx={BLUSH.rx}
+                ry={BLUSH.ry}
+                fill={palette.blush}
+              />
+            </G>
+          )}
           <Path d={NOSE} fill={palette.nose} stroke={palette.nose} strokeWidth={0.0309426} />
           {expression.tongue && (
             <Path d={TONGUE} fill={palette.tongue} stroke={palette.tongue} strokeWidth={0.0309426} />

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
 import BeerGlass from "../../components/BeerGlass";
 import Companion from "../../components/Companion";
+import InfoModal from "../../components/InfoModal";
 import QrIcon from "../../components/icons/QrIcon";
 import { useActiveCheckins } from "../../hooks/useActiveCheckins";
 import { useLiquidLayers } from "../../hooks/useLiquidLayers";
@@ -21,7 +22,6 @@ import {
   LEVEL_XP,
   WATER_UNLOCK_MIN,
 } from "../../lib/constants";
-import { showInfo } from "../../lib/dialog";
 import { computeStats } from "../../lib/stats";
 import { colors } from "../../lib/theme";
 import { useAppStore } from "../../store/useAppStore";
@@ -41,6 +41,11 @@ export default function Home() {
   const liquidLayers = useLiquidLayers(now);
   const [justLeveledUp, setJustLeveledUp] = useState(false);
   const [pouring, setPouring] = useState(false);
+  const [info, setInfo] = useState<{
+    title: string;
+    message: string;
+    icon: "water" | "refresh";
+  } | null>(null);
   const prevLevelRef = useRef(Math.floor(xp / LEVEL_XP));
 
   useFocusEffect(
@@ -147,7 +152,11 @@ export default function Home() {
                   Haptics.notificationAsync(
                     Haptics.NotificationFeedbackType.Success,
                   );
-                  showInfo("BAC сброшен", "Расчёт начнётся заново с нуля");
+                  setInfo({
+                    title: "BAC сброшен",
+                    message: "Расчёт начнётся заново с нуля.",
+                    icon: "refresh",
+                  });
                 }}
               >
                 <Text style={styles.resetBtnText}>Сбросить BAC</Text>
@@ -172,10 +181,11 @@ export default function Home() {
                 onPress={() => {
                   drinkWater();
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  showInfo(
-                    "Блокировка снята",
-                    `Доступ открыт на ${WATER_UNLOCK_MIN} минут`,
-                  );
+                  setInfo({
+                    title: "Блокировка снята",
+                    message: `Доступ открыт на ${WATER_UNLOCK_MIN} минут.`,
+                    icon: "water",
+                  });
                 }}
               >
                 <Text style={styles.waterText}>Выпить воды</Text>
@@ -189,7 +199,11 @@ export default function Home() {
                   Haptics.notificationAsync(
                     Haptics.NotificationFeedbackType.Success,
                   );
-                  showInfo("BAC сброшен", "Расчёт начнётся заново с нуля");
+                  setInfo({
+                    title: "BAC сброшен",
+                    message: "Расчёт начнётся заново с нуля.",
+                    icon: "refresh",
+                  });
                 }}
               >
                 <Text style={styles.resetBtnText}>Сбросить BAC</Text>
@@ -223,6 +237,13 @@ export default function Home() {
           <Text style={styles.hint}>Вода действует ещё несколько минут</Text>
         ) : null}
       </ScrollView>
+      <InfoModal
+        visible={info !== null}
+        title={info?.title ?? ""}
+        message={info?.message}
+        icon={info?.icon}
+        onClose={() => setInfo(null)}
+      />
     </View>
   );
 }

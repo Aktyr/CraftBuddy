@@ -175,7 +175,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "craftbuddy-storage",
-      version: 1,
+      version: 2,
       migrate: (persistedState: any, version: number) => {
         if (!persistedState || typeof persistedState !== "object") {
           return persistedState as any;
@@ -189,6 +189,28 @@ export const useAppStore = create<AppState>()(
               return rest;
             });
           }
+        }
+        // До версии 2 список выданных достижений не сохранялся, и после
+        // перезапуска старые достижения начисляли XP повторно. Восстанавливаем
+        // только пять исходных достижений: новые должны открыться заново.
+        if (version < 2) {
+          const legacy: AchievementId[] = [
+            "first_beer",
+            "taster",
+            "gourmet",
+            "traveler",
+            "teetotaler",
+          ];
+          const checkins = Array.isArray(persistedState.checkins)
+            ? persistedState.checkins
+            : [];
+          const already = getUnlockedAchievements(
+            checkins,
+            persistedState.waterCount ?? 0,
+          );
+          persistedState.claimedAchievements = legacy.filter((id) =>
+            already.has(id),
+          );
         }
         // Миграция: добавить preferredGlass в старые профили
         if (persistedState.profile && !persistedState.profile.preferredGlass) {
@@ -216,6 +238,8 @@ export const useAppStore = create<AppState>()(
         lastBacReset: state.lastBacReset,
         historySort: state.historySort,
         historyGrouped: state.historyGrouped,
+        // Без этого после перезапуска достижения начисляли XP повторно.
+        claimedAchievements: state.claimedAchievements,
       }),
     },
   ),

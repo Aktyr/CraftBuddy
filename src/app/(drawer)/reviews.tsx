@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
+import ReviewsFilterModal from "../../components/ReviewsFilterModal";
 import {
   ApiBeerReviews,
   ApiReview,
@@ -100,6 +101,7 @@ export default function ReviewsScreen() {
   const insets = useSafeAreaInsets();
   const [view, setView] = useState<ViewMode>("list");
   const [source, setSource] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -392,6 +394,7 @@ export default function ReviewsScreen() {
   const shownCount = isBeerView ? groups.length : reviews.length;
   const showSpinner = loading && shownCount === 0;
   const showError = error !== null && shownCount === 0;
+  const filtersActive = view !== "list" || source !== null;
 
   const statsLine = stats
     ? `Всего в базе: ${pluralReviews(stats.total)}`
@@ -416,68 +419,14 @@ export default function ReviewsScreen() {
             },
             label: searchOpen ? "Закрыть поиск" : "Поиск",
           },
+          {
+            key: "filters",
+            icon: filtersActive ? "funnel" : "funnel-outline",
+            onPress: () => setFiltersOpen(true),
+            label: filtersActive ? "Фильтры (активны)" : "Фильтры",
+          },
         ]}
       />
-
-      <View style={styles.filters}>
-        {(
-          [
-            { key: "list", label: "Список" },
-            { key: "beers", label: "По пиву" },
-          ] as { key: ViewMode; label: string }[]
-        ).map((option) => {
-          const active = view === option.key;
-          return (
-            <Pressable
-              key={option.key}
-              style={[styles.chip, active && styles.chipActive]}
-              onPress={() => setView(option.key)}
-              accessibilityRole="radio"
-              accessibilityLabel={option.label}
-              accessibilityState={{ selected: active }}
-            >
-              <Text
-                style={[styles.chipText, active && styles.chipTextActive]}
-              >
-                {option.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {!isBeerView && (
-        <View
-          style={styles.filters}
-          accessibilityRole="radiogroup"
-          accessibilityLabel="Источник отзывов"
-        >
-          {SOURCES.map((option) => {
-            const active = source === option.key;
-            const count =
-              option.key === null
-                ? stats?.total
-                : stats?.bySource[option.key];
-            return (
-              <Pressable
-                key={option.label}
-                style={[styles.chip, active && styles.chipActive]}
-                onPress={() => setSource(option.key)}
-                accessibilityRole="radio"
-                accessibilityLabel={option.label}
-                accessibilityState={{ selected: active }}
-              >
-                <Text
-                  style={[styles.chipText, active && styles.chipTextActive]}
-                >
-                  {option.label}
-                  {count !== undefined ? ` · ${count}` : ""}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
 
       {searchOpen && (
         <View style={styles.searchBar}>
@@ -629,33 +578,24 @@ export default function ReviewsScreen() {
           }
         />
       )}
+
+      <ReviewsFilterModal
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        view={view}
+        onViewChange={setView}
+        source={source}
+        onSourceChange={setSource}
+        sources={SOURCES}
+        sourceCounts={stats?.bySource ?? {}}
+        total={stats?.total}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  filters: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    paddingHorizontal: 24,
-    paddingTop: 12,
-  },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  chipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  chipText: { fontSize: 13, color: colors.textMuted },
-  chipTextActive: { color: colors.textPrimary, fontWeight: "700" },
   searchBar: {
     marginTop: 12,
     marginHorizontal: 24,

@@ -51,7 +51,15 @@ export type AchievementId =
   | "taster"
   | "gourmet"
   | "traveler"
-  | "teetotaler";
+  | "teetotaler"
+  | "connoisseur"
+  | "legend"
+  | "collector"
+  | "aquaman"
+  | "critic"
+  | "strong"
+  | "big_gulp"
+  | "scanner";
 
 export interface Achievement {
   id: AchievementId;

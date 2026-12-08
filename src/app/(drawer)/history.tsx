@@ -8,6 +8,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
 import FilterModal from "../../components/FilterModal";
 import { useActiveCheckins } from "../../hooks/useActiveCheckins";
@@ -48,6 +49,7 @@ interface GroupedCheckin {
 
 export default function HistoryScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const checkins = useAppStore((s) => s.checkins);
   const profile = useAppStore((s) => s.profile);
   const lastWaterAt = useAppStore((s) => s.lastWaterAt);
@@ -359,7 +361,10 @@ export default function HistoryScreen() {
             data={filtered}
             keyExtractor={(item) => item.id}
             renderItem={renderItem}
-            contentContainerStyle={styles.list}
+            contentContainerStyle={[
+              styles.list,
+              { paddingBottom: insets.bottom + 24 },
+            ]}
             showsVerticalScrollIndicator={false}
             initialNumToRender={8}
             maxToRenderPerBatch={8}
