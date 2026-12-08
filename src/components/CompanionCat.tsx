@@ -239,45 +239,32 @@ export default function CompanionCat({
     }
 
     // Конечности двигаются всегда: даже в ожидании кот дышит и машет хвостом.
-    // На нативе обновление SVG-матриц идёт через JS-поток и забирает время у
-    // обработки нажатий, поэтому там кот двигается корпусом, а конечности
-    // остаются в статичной позе. В вебе анимация дешёвая — оставляем её.
+    // Reanimated обновляет SVG-матрицы на UI-потоке, поэтому анимация не
+    // конкурирует с обработкой нажатий.
     const motion = LIMB_MOTION[state];
     const limbTiming = {
       duration: motion.duration,
       easing: Easing.inOut(Easing.sin),
     };
-    if (IS_WEB) {
-      tailSwing.value = withRepeat(
-        withTiming(motion.tail, limbTiming),
-        -1,
-        true,
-      );
-      armSwing.value = withRepeat(
-        withTiming(motion.arm, limbTiming),
-        -1,
-        true,
-      );
-      headTilt.value = withRepeat(
-        withTiming(motion.head, limbTiming),
-        -1,
-        true,
-      );
-    } else {
-      tailSwing.value = 0;
-      armSwing.value = 0;
-      headTilt.value = 0;
-    }
+    tailSwing.value = withRepeat(
+      withTiming(motion.tail, limbTiming),
+      -1,
+      true,
+    );
+    armSwing.value = withRepeat(withTiming(motion.arm, limbTiming), -1, true);
+    headTilt.value = withRepeat(
+      withTiming(motion.head, limbTiming),
+      -1,
+      true,
+    );
 
     // Во время наливания кот наклоняется к бокалу и двигается заметно
     // быстрее: это отдельный режим, который перекрывает движение состояния.
     if (pouring) {
       const pourTiming = { duration: 260, easing: Easing.inOut(Easing.quad) };
-      if (IS_WEB) {
-        tailSwing.value = withRepeat(withTiming(24, pourTiming), -1, true);
-        armSwing.value = withRepeat(withTiming(18, pourTiming), -1, true);
-        headTilt.value = withRepeat(withTiming(-8, pourTiming), -1, true);
-      }
+      tailSwing.value = withRepeat(withTiming(24, pourTiming), -1, true);
+      armSwing.value = withRepeat(withTiming(18, pourTiming), -1, true);
+      headTilt.value = withRepeat(withTiming(-8, pourTiming), -1, true);
       bob.value = withRepeat(
         withSequence(
           withTiming(-7, { duration: 140, easing: Easing.out(Easing.quad) }),

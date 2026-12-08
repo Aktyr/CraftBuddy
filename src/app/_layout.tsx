@@ -2,7 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 
-// Якорь обязателен: без index на этом уровне первым по алфавиту станет checkin
+// Якорь обязателен: без index на этом уровне первым по алфавиту станет checkin.
+// См. https://docs.expo.dev/router/advanced/router-settings/
 export const unstable_settings = { anchor: "(drawer)" };
 
 /** Корневой навигатор. Навигатор монтируется всегда, гейты живут в группе. */

@@ -1,6 +1,6 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -18,8 +18,6 @@ import { colors } from "../lib/theme";
 import { GlassId } from "../types";
 import { LiquidLayer } from "../types/LiquidLayer";
 
-const IS_WEB = Platform.OS === "web";
-
 const VIEWBOX_WIDTH = 100;
 /** Сверху оставляем место, чтобы пена могла подняться над краем бокала. */
 const VIEWBOX_TOP = -16;
@@ -31,7 +29,7 @@ const GLASS_INNER_HEIGHT = GLASS_BOTTOM - GLASS_TOP;
 const POUR_DURATION_MS = 600;
 /** Плавное изменение уровня: выветривание и новые чекины. */
 const LEVEL_DURATION_MS = 900;
-const OVERLAP_PX = 3;
+const OVERLAP_PX = 4;
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -143,6 +141,10 @@ function LiquidRect({
       width={VIEWBOX_WIDTH}
       height={targetHeight}
       fill={color}
+      // Обводка тем же цветом закрывает волосяной зазор на стыке слоёв,
+      // который появляется из-за сглаживания соседних SVG-прямоугольников.
+      stroke={color}
+      strokeWidth={1}
       animatedProps={animatedProps}
     />
   );
@@ -355,7 +357,6 @@ interface Props {
   layers: LiquidLayer[];
   size?: number;
   accessibilityLabel?: string;
-  backgroundColor?: string;
   glassId?: GlassId;
   /** Сообщает родителю, что бокал начал или закончил наполняться. */
   onPourStateChange?: (pouring: boolean) => void;
@@ -365,15 +366,10 @@ export default function BeerGlass({
   layers,
   size = 130,
   accessibilityLabel,
-  backgroundColor = colors.bg,
   glassId = "pint",
   onPourStateChange,
 }: Props) {
   const shape = getGlassShape(glassId);
-  // Верх кадра начинается выше горлышка: там живёт шапка пены.
-  const outsideGlass = `M 0 ${VIEWBOX_TOP} H ${VIEWBOX_WIDTH} V ${
-    VIEWBOX_TOP + VIEWBOX_HEIGHT
-  } H 0 Z ${shape.outline}`;
   const [isFocused, setIsFocused] = useState(false);
   const fillLevel = useSharedValue(0);
   const bubbleProgress = useSharedValue(0);
@@ -414,10 +410,7 @@ export default function BeerGlass({
     : 0;
 
   useEffect(() => {
-    // На нативе обновление SVG-пропсов идёт через JS-поток, поэтому
-    // бесконечная анимация пузырьков конкурирует с обработкой нажатий.
-    // Оставляем её только в вебе, где это стоит дёшево.
-    if (!IS_WEB || !isFocused || reducedMotion) {
+    if (!isFocused || reducedMotion) {
       cancelAnimation(bubbleProgress);
       bubbleProgress.value = 0.45;
       return;
@@ -499,20 +492,18 @@ export default function BeerGlass({
               fillLevel={fillLevel}
             />
           ))}
-          {IS_WEB &&
-            BUBBLES.map((bubble) => (
-              <Bubble
-                key={bubble.cx}
-                cx={bubble.cx}
-                radius={bubble.radius}
-                phase={bubble.phase}
-                fillLevel={fillLevel}
-                progress={bubbleProgress}
-              />
-            ))}
+          {BUBBLES.map((bubble) => (
+            <Bubble
+              key={bubble.cx}
+              cx={bubble.cx}
+              radius={bubble.radius}
+              phase={bubble.phase}
+              fillLevel={fillLevel}
+              progress={bubbleProgress}
+            />
+          ))}
           <Foam fillLevel={fillLevel} />
         </G>
-        <Path d={outsideGlass} fill={backgroundColor} fillRule="evenodd" />
         <Path
           d={shape.outline}
           fill="none"

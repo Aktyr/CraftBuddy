@@ -111,7 +111,11 @@ export default function Home() {
             accessibilityLabel={`Бокал с ${liquidLayers.length} слоями пива`}
             onPourStateChange={setPouring}
           />
-          <Companion state={state} pouring={pouring} />
+          <Companion
+            state={state}
+            pouring={pouring}
+            skin={profile.catSkin ?? "classic"}
+          />
         </View>
         <Text style={styles.bac}>BAC: {bac.toFixed(3)}</Text>
         <Text style={styles.muted}>

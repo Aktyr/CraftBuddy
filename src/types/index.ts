@@ -1,3 +1,5 @@
+import type { CompanionSkin } from "../lib/companionVisual";
+
 export type Gender = "male" | "female";
 export type BeerType = "light" | "dark" | "ipa" | "wheat" | "stout";
 export type CompanionState =
@@ -28,6 +30,8 @@ export interface UserProfile {
   weightKg: number;
   gender: Gender;
   preferredGlass: GlassId;
+  /** Скин компаньона. Необязателен: старые профили открываются с классическим. */
+  catSkin?: CompanionSkin;
 }
 export interface Checkin {
   id: string;
