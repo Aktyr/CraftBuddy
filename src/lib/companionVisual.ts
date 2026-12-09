@@ -100,6 +100,9 @@ export function getCompanionExpression(
 
 export type CompanionSkin = "classic" | "ginger" | "snow" | "tuxedo";
 
+/** Окрас по умолчанию: классический дымчатый табби. */
+export const DEFAULT_COMPANION_SKIN: CompanionSkin = "classic";
+
 /** Тип окраса: от него зависит, какие отметины рисуются поверх тела. */
 export type CompanionPattern = "tabby" | "tuxedo";
 
@@ -110,8 +113,6 @@ export interface CompanionPalette {
   belly: string;
   /** Полоски табби и другие отметины поверх шерсти. */
   marking: string;
-  /** Внутренняя часть уха. */
-  ear: string;
   eye: string;
   pupil: string;
   nose: string;
@@ -135,7 +136,6 @@ export const COMPANION_SKINS: Record<CompanionSkin, CompanionPalette> = {
     body: "#8B8F98",
     belly: "#F5EFE4",
     marking: "#5C6270",
-    ear: "#C58C8C",
     eye: "#8FC45A",
     pupil: "#222C21",
     nose: "#D98C8C",
@@ -148,7 +148,6 @@ export const COMPANION_SKINS: Record<CompanionSkin, CompanionPalette> = {
     body: "#DE8A3A",
     belly: "#FBEDD6",
     marking: "#A95A18",
-    ear: "#CE7A66",
     eye: "#F4C84F",
     pupil: "#3A2110",
     nose: "#C97B6E",
@@ -161,7 +160,6 @@ export const COMPANION_SKINS: Record<CompanionSkin, CompanionPalette> = {
     body: "#B7CADD",
     belly: "#FAFCFF",
     marking: "#6484A3",
-    ear: "#D9A0AC",
     eye: "#3F86C9",
     pupil: "#1E2A38",
     nose: "#EBA3B4",
@@ -174,7 +172,6 @@ export const COMPANION_SKINS: Record<CompanionSkin, CompanionPalette> = {
     body: "#232833",
     belly: "#FFFFFF",
     marking: "#FFFFFF",
-    ear: "#C98A98",
     eye: "#F5C542",
     pupil: "#121212",
     nose: "#E8A0A0",

@@ -2,6 +2,7 @@ import {
   COMPANION_PATTERNS,
   COMPANION_SKINS,
   CompanionSkin,
+  DEFAULT_COMPANION_SKIN,
   getCompanionExpression,
 } from "../companionVisual";
 import { CompanionState } from "../../types";
@@ -89,6 +90,11 @@ describe("getCompanionExpression", () => {
 
 describe("COMPANION_SKINS", () => {
   const SKINS: CompanionSkin[] = ["classic", "ginger", "snow", "tuxedo"];
+
+  it("делает классический окрас стандартным", () => {
+    expect(DEFAULT_COMPANION_SKIN).toBe("classic");
+    expect(COMPANION_SKINS[DEFAULT_COMPANION_SKIN]).toBeDefined();
+  });
 
   it("содержит полную палитру для каждого скина", () => {
     for (const skin of SKINS) {

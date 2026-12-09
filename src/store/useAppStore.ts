@@ -5,6 +5,7 @@ import { createJSONStorage, persist, StateStorage } from "zustand/middleware";
 import { getUnlockedAchievements } from "../lib/achievements";
 import { calculateProjectedBac } from "../lib/bac";
 import { findBeerByBarcode } from "../lib/beers";
+import { DEFAULT_COMPANION_SKIN } from "../lib/companionVisual";
 import { getCheckinBlockReason } from "../lib/companion";
 import {
   GLASSES,
@@ -175,7 +176,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "craftbuddy-storage",
-      version: 2,
+      version: 3,
       migrate: (persistedState: any, version: number) => {
         if (!persistedState || typeof persistedState !== "object") {
           return persistedState as any;
@@ -215,6 +216,11 @@ export const useAppStore = create<AppState>()(
         // Миграция: добавить preferredGlass в старые профили
         if (persistedState.profile && !persistedState.profile.preferredGlass) {
           persistedState.profile.preferredGlass = GLASSES[0].id;
+        }
+        // Скин кота появился позже профиля: у старых записей его нет,
+        // и стандартным должен быть классический окрас.
+        if (persistedState.profile && !persistedState.profile.catSkin) {
+          persistedState.profile.catSkin = DEFAULT_COMPANION_SKIN;
         }
         return persistedState as any;
       },

@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { CompanionSkin } from "../lib/companionVisual";
+import { CompanionSkin, DEFAULT_COMPANION_SKIN } from "../lib/companionVisual";
 import { colors } from "../lib/theme";
 import { CompanionState } from "../types";
 import CompanionCat from "./CompanionCat";
@@ -25,7 +25,7 @@ interface Props {
 
 export default memo(function Companion({
   state,
-  skin = "classic",
+  skin = DEFAULT_COMPANION_SKIN,
   pouring = false,
 }: Props) {
   const message = MESSAGES[state] ?? MESSAGES.idle;

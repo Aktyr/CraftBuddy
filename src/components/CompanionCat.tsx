@@ -19,6 +19,7 @@ import {
   COMPANION_PATTERNS,
   COMPANION_SKINS,
   CompanionSkin,
+  DEFAULT_COMPANION_SKIN,
   getCompanionExpression,
 } from "../lib/companionVisual";
 import { CompanionState } from "../types";
@@ -113,12 +114,6 @@ const BLUSH = {
  * полосок и тёмный кончик, не вырезая отдельные сегменты.
  */
 const TAIL = "M 772 665 C 700 690 660 630 672 565";
-
-/** Внутренняя часть ушей: большие уши без неё выглядят плоскими. */
-const EARS = {
-  left: { cx: 4346, cy: 1282, rx: 34, ry: 52, rotate: -12 },
-  right: { cx: 4694, cy: 1282, rx: 34, ry: 52, rotate: 12 },
-};
 
 /**
  * Полоски табби на лбу. Координаты — в системе исходника, как и остальные
@@ -229,7 +224,7 @@ function Star({
 export default function CompanionCat({
   state,
   size = 124,
-  skin = "classic",
+  skin = DEFAULT_COMPANION_SKIN,
   pouring = false,
   animated = true,
 }: Props) {
@@ -622,26 +617,8 @@ export default function CompanionCat({
           <Path d={HEAD} fill={palette.body} stroke={palette.outline} strokeWidth={6} strokeLinejoin="round" />
 
           {/* Отметины держим внутри силуэта головы: клип не даёт полоскам
-              и поинтам вылезти за уши и щёки при анимации. */}
+              вылезти за уши и щёки при анимации. */}
           <G clipPath={`url(#${headClipId})`}>
-            <Ellipse
-              cx={EARS.left.cx}
-              cy={EARS.left.cy}
-              rx={EARS.left.rx}
-              ry={EARS.left.ry}
-              fill={palette.ear}
-              opacity={0.95}
-              transform={`rotate(${EARS.left.rotate} ${EARS.left.cx} ${EARS.left.cy})`}
-            />
-            <Ellipse
-              cx={EARS.right.cx}
-              cy={EARS.right.cy}
-              rx={EARS.right.rx}
-              ry={EARS.right.ry}
-              fill={palette.ear}
-              opacity={0.95}
-              transform={`rotate(${EARS.right.rotate} ${EARS.right.cx} ${EARS.right.cy})`}
-            />
             {pattern === "tabby" && (
               <G
                 stroke={palette.marking}

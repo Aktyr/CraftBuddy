@@ -3,6 +3,7 @@ import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ApiUser, patchProfile } from "../lib/api";
+import { DEFAULT_COMPANION_SKIN } from "../lib/companionVisual";
 import { GLASSES } from "../lib/constants";
 import { SERVER_ENABLED } from "../lib/server";
 import { colors } from "../lib/theme";
@@ -119,6 +120,7 @@ function OnboardingForm() {
             weightKg: Math.round(weight),
             gender: gender!,
             preferredGlass,
+            catSkin: DEFAULT_COMPANION_SKIN,
           };
           setProfile(next);
           // В серверном режиме профиль уходит и на сервер: ошибка сети не

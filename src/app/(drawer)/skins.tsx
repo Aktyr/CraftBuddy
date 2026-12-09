@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
 import BeerGlass from "../../components/BeerGlass";
 import CompanionCat from "../../components/CompanionCat";
-import { CompanionSkin } from "../../lib/companionVisual";
+import { CompanionSkin, DEFAULT_COMPANION_SKIN } from "../../lib/companionVisual";
 import { GLASSES } from "../../lib/constants";
 import { colors } from "../../lib/theme";
 import { useAppStore } from "../../store/useAppStore";
@@ -28,7 +28,7 @@ export default function SkinsScreen() {
     profile?.preferredGlass ?? GLASSES[0].id,
   );
   const [selectedCat, setSelectedCat] = useState<CompanionSkin>(
-    profile?.catSkin ?? "classic",
+    profile?.catSkin ?? DEFAULT_COMPANION_SKIN,
   );
 
   const handleSave = () => {

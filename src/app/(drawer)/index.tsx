@@ -23,6 +23,7 @@ import {
   WATER_UNLOCK_MIN,
 } from "../../lib/constants";
 import { computeStats } from "../../lib/stats";
+import { DEFAULT_COMPANION_SKIN } from "../../lib/companionVisual";
 import { colors } from "../../lib/theme";
 import { useAppStore } from "../../store/useAppStore";
 
@@ -119,7 +120,7 @@ export default function Home() {
           <Companion
             state={state}
             pouring={pouring}
-            skin={profile.catSkin ?? "classic"}
+            skin={profile.catSkin ?? DEFAULT_COMPANION_SKIN}
           />
         </View>
         <Text style={styles.bac}>BAC: {bac.toFixed(3)}</Text>
