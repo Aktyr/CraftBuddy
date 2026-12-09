@@ -137,14 +137,15 @@ function LiquidRect({
   return (
     <AnimatedRect
       x={0}
-      y={targetY + GLASS_TOP}
       width={VIEWBOX_WIDTH}
-      height={targetHeight}
       fill={color}
       // Обводка тем же цветом закрывает волосяной зазор на стыке слоёв,
       // который появляется из-за сглаживания соседних SVG-прямоугольников.
       stroke={color}
       strokeWidth={1}
+      // Верх и высоту задаём только анимированно: статичные y/height
+      // перебивали значения из useAnimatedProps при каждом рендере,
+      // и уровень пива прыгал к цели вместо плавного наливания.
       animatedProps={animatedProps}
     />
   );
@@ -381,9 +382,6 @@ export default function BeerGlass({
   const fillLevel = useSharedValue(0);
   const bubbleProgress = useSharedValue(0);
   const reducedMotion = useReducedMotion();
-  const isFirstFill = useRef(true);
-  /** Предыдущий целевой уровень: наливаем только когда он растёт. */
-  const previousFillRef = useRef(0);
   // Колбэк храним в ref: родитель может передать новую функцию на каждом
   // рендере, но это не должно перезапускать анимацию наполнения.
   const onPourStateChangeRef = useRef(onPourStateChange);
@@ -436,33 +434,30 @@ export default function BeerGlass({
   }, [bubbleProgress, reducedMotion]);
 
   useEffect(() => {
+    // Пока экран скрыт, замораживаем уровень: новое пиво должно наливаться
+    // на глазах при возврате, а не появляться сразу полным бокалом.
     if (!isFocused) {
-      // Пока экран скрыт, сразу доводим уровень до цели: при возврате бокал
-      // уже полный, без повторного наливания и «прыжка» пузырьков. Первый
-      // показ не трогаем — иначе не будет анимации наполнения.
       cancelAnimation(fillLevel);
-      if (!isFirstFill.current) {
-        fillLevel.value = targetFill;
-        previousFillRef.current = targetFill;
-      }
       onPourStateChangeRef.current?.(false);
       return;
     }
 
-    const duration = isFirstFill.current
-      ? POUR_DURATION_MS
-      : LEVEL_DURATION_MS;
-    const config = isFirstFill.current
-      ? { duration: POUR_DURATION_MS, easing: Easing.out(Easing.cubic) }
-      : { duration: LEVEL_DURATION_MS, easing: Easing.inOut(Easing.quad) };
+    const delta = targetFill - fillLevel.value;
+    if (Math.abs(delta) < 0.5) {
+      onPourStateChangeRef.current?.(false);
+      return;
+    }
 
-    isFirstFill.current = false;
+    // Любой подъём уровня — это наливание, поэтому он идёт с той же
+    // скоростью, что и первый показ. Выветривание опускает уровень мягче.
+    const isPouring = delta > 0;
+    const duration = isPouring ? POUR_DURATION_MS : LEVEL_DURATION_MS;
+    const config = {
+      duration,
+      easing: isPouring ? Easing.out(Easing.cubic) : Easing.inOut(Easing.quad),
+    };
+
     fillLevel.value = withTiming(targetFill, config);
-
-    // Выветривание опускает уровень каждые несколько секунд: это не наливание,
-    // поэтому кот реагирует только на заметный подъём.
-    const isPouring = targetFill > previousFillRef.current + 0.5;
-    previousFillRef.current = targetFill;
 
     if (!isPouring) {
       onPourStateChangeRef.current?.(false);
