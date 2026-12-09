@@ -90,7 +90,7 @@ export default function SkinsScreen() {
                 <View style={styles.catPreview} pointerEvents="none">
                   <CompanionCat
                     state="idle"
-                    size={72}
+                    size={88}
                     skin={cat.id}
                     animated={false}
                   />
@@ -164,8 +164,9 @@ const styles = StyleSheet.create({
   },
   /** Миниатюра кота: тот же SVG, что и на главной, но без анимации. */
   catPreview: {
-    width: 72,
-    height: 72,
+    width: 88,
+    // Кадр кота вытянут по высоте (841/670), иначе уши и лапы обрезаются.
+    height: 112,
     marginBottom: 8,
     alignItems: "center",
     justifyContent: "center",

@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
@@ -14,8 +14,9 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Ellipse, G, Path } from "react-native-svg";
+import Svg, { ClipPath, Defs, Ellipse, G, Path } from "react-native-svg";
 import {
+  COMPANION_PATTERNS,
   COMPANION_SKINS,
   CompanionSkin,
   getCompanionExpression,
@@ -106,6 +107,28 @@ const BLUSH = {
   rx: 34,
   ry: 22,
 };
+
+/**
+ * Хвост рисуется толстым штрихом: так по нему удобно пускать кольца
+ * полосок и тёмный кончик, не вырезая отдельные сегменты.
+ */
+const TAIL = "M 772 665 C 700 690 660 630 672 565";
+
+/** Внутренняя часть ушей: большие уши без неё выглядят плоскими. */
+const EARS = {
+  left: { cx: 4346, cy: 1282, rx: 34, ry: 52, rotate: -12 },
+  right: { cx: 4694, cy: 1282, rx: 34, ry: 52, rotate: 12 },
+};
+
+/**
+ * Полоски табби на лбу. Координаты — в системе исходника, как и остальные
+ * детали головы; за пределы силуэта их не выпускает clipPath.
+ */
+const FOREHEAD_STRIPES = [
+  "M 4520 1298 C 4514 1330 4512 1358 4516 1384",
+  "M 4472 1308 C 4462 1334 4456 1358 4458 1378",
+  "M 4568 1308 C 4578 1334 4584 1358 4582 1378",
+];
 
 /** Цвет звёзд на повышении уровня. */
 const STAR_COLOR = "#F59E0B";
@@ -211,6 +234,11 @@ export default function CompanionCat({
   animated = true,
 }: Props) {
   const palette = COMPANION_SKINS[skin];
+  const pattern = COMPANION_PATTERNS[skin];
+  // Один и тот же кот может быть отрисован несколько раз на экране скинов,
+  // поэтому id клипа должен быть уникальным для инстанса.
+  const instanceId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const headClipId = `catHead-${instanceId}`;
   const expression = getCompanionExpression(state);
   const reducedMotion = useReducedMotion();
   // Экран остаётся смонтированным в стеке/дровере, поэтому на блюре
@@ -231,6 +259,8 @@ export default function CompanionCat({
   const tailSwing = useSharedValue(0);
   const armSwing = useSharedValue(0);
   const headTilt = useSharedValue(0);
+  // Румянец при подвыпившем состоянии мягко «дышит», а не висит статично.
+  const blushPulse = useSharedValue(1);
 
   useEffect(() => {
     cancelAnimation(bob);
@@ -239,6 +269,7 @@ export default function CompanionCat({
     cancelAnimation(tailSwing);
     cancelAnimation(armSwing);
     cancelAnimation(headTilt);
+    cancelAnimation(blushPulse);
 
     if (!animated || !isFocused || reducedMotion) {
       bob.value = 0;
@@ -247,8 +278,23 @@ export default function CompanionCat({
       tailSwing.value = 0;
       armSwing.value = 0;
       headTilt.value = 0;
+      blushPulse.value = 1;
       return;
     }
+
+    // Румянец заметен только когда кот подвыпил: в трезвом и в перепившем
+    // состоянии щёки остаются обычными.
+    blushPulse.value =
+      expression.blush > 0 && !pouring
+        ? withRepeat(
+            withTiming(1.22, {
+              duration: 1800,
+              easing: Easing.inOut(Easing.sin),
+            }),
+            -1,
+            true,
+          )
+        : 1;
 
     // Конечности двигаются всегда: даже в ожидании кот дышит и машет хвостом.
     // Reanimated обновляет SVG-матрицы на UI-потоке, поэтому анимация не
@@ -406,7 +452,9 @@ export default function CompanionCat({
   }, [
     animated,
     armSwing,
+    blushPulse,
     bob,
+    expression.blush,
     headTilt,
     isFocused,
     pouring,
@@ -480,6 +528,12 @@ export default function CompanionCat({
     ]);
   });
 
+  // Прозрачность румянца пульсирует в такт дыханию: это часть анимации
+  // состояния «подвыпил», а не статичная раскраска щёк.
+  const blushProps = useAnimatedProps(() => ({
+    opacity: Math.min(1, expression.blush * blushPulse.value),
+  }));
+
   // Во время наливания глаза широко открыты: кот следит за уровнем пива.
   const eyeOpen = blink
     ? 0.05
@@ -505,47 +559,105 @@ export default function CompanionCat({
           {/* Хвост рисуем первым: тело и лапы перекрывают его основание. */}
           <AnimatedG animatedProps={tailProps}>
             <Path
-              d="M 772 665 C 700 690 660 630 672 565"
+              d={TAIL}
+              stroke={palette.outline}
+              strokeWidth={33}
+              strokeLinecap="round"
+              fill="none"
+            />
+            <Path
+              d={TAIL}
               stroke={palette.body}
               strokeWidth={26}
               strokeLinecap="round"
               fill="none"
             />
+            {pattern === "tabby" && (
+              <Path
+                d={TAIL}
+                stroke={palette.marking}
+                strokeWidth={26}
+                strokeLinecap="butt"
+                strokeDasharray="13 21"
+                opacity={0.9}
+                fill="none"
+              />
+            )}
           </AnimatedG>
 
           <G>
-            <Path d={LIMB} transform="matrix(0.55555557,0,0,0.71642556,476.00636,-223.39114)" fill={palette.body} />
+            <Path d={LIMB} transform="matrix(0.55555557,0,0,0.71642556,476.00636,-223.39114)" fill={palette.body} stroke={palette.outline} strokeWidth={8} />
             <Path d={LIMB_PAW} transform="matrix(0.47919155,0,0,0.992428,422.39531,-636.8734)" fill={palette.belly} />
           </G>
           <G>
-            <Path d={LIMB} transform="matrix(0.55555557,0,0,0.71642556,578.04575,-223.39114)" fill={palette.body} />
+            <Path d={LIMB} transform="matrix(0.55555557,0,0,0.71642556,578.04575,-223.39114)" fill={palette.body} stroke={palette.outline} strokeWidth={8} />
             <Path d={LIMB_PAW} transform="matrix(0.47919155,0,0,0.992428,524.43468,-636.8734)" fill={palette.belly} />
           </G>
 
           {/* Руки опущены из T-позы и мягко покачиваются вокруг плеча. */}
           <AnimatedG animatedProps={leftArmProps}>
             <G transform="rotate(90,1111.9696,-532.71228)">
-              <Path d={LIMB} transform="matrix(0.43993458,0,0,0.72376982,1881.6552,-1101.8355)" fill={palette.body} />
+              <Path d={LIMB} transform="matrix(0.43993458,0,0,0.72376982,1881.6552,-1101.8355)" fill={palette.body} stroke={palette.outline} strokeWidth={8} />
               <Path d={LIMB_PAW} transform="matrix(0.37946325,0,0,1.0026018,1839.2017,-1519.5566)" fill={palette.belly} />
             </G>
           </AnimatedG>
           <AnimatedG animatedProps={rightArmProps}>
             <G transform="rotate(-90,1244.5786,1122.8265)">
-              <Path d={LIMB} transform="matrix(0.43993458,0,0,0.72376982,1594.1965,-72.515109)" fill={palette.body} />
+              <Path d={LIMB} transform="matrix(0.43993458,0,0,0.72376982,1594.1965,-72.515109)" fill={palette.body} stroke={palette.outline} strokeWidth={8} />
               <Path d={LIMB_PAW} transform="matrix(0.37946325,0,0,1.0026018,1551.7429,-490.23611)" fill={palette.belly} />
             </G>
           </AnimatedG>
 
-          <Path d={TORSO} fill={palette.body} />
+          <Path d={TORSO} fill={palette.body} stroke={palette.outline} strokeWidth={6} />
           <Path d={STOMACH} fill={palette.belly} />
         </G>
 
         <AnimatedG animatedProps={headProps}>
+          <Defs>
+            <ClipPath id={headClipId}>
+              <Path d={HEAD} />
+            </ClipPath>
+          </Defs>
           <Path d={WHISKERS} transform="matrix(-0.33664776,0,0,-0.32289901,4364.3322,1910.206)" fill={palette.detail} />
-          <Path d={HEAD} fill={palette.body} />
+          <Path d={HEAD} fill={palette.body} stroke={palette.outline} strokeWidth={6} strokeLinejoin="round" />
+
+          {/* Отметины держим внутри силуэта головы: клип не даёт полоскам
+              и поинтам вылезти за уши и щёки при анимации. */}
+          <G clipPath={`url(#${headClipId})`}>
+            <Ellipse
+              cx={EARS.left.cx}
+              cy={EARS.left.cy}
+              rx={EARS.left.rx}
+              ry={EARS.left.ry}
+              fill={palette.ear}
+              opacity={0.95}
+              transform={`rotate(${EARS.left.rotate} ${EARS.left.cx} ${EARS.left.cy})`}
+            />
+            <Ellipse
+              cx={EARS.right.cx}
+              cy={EARS.right.cy}
+              rx={EARS.right.rx}
+              ry={EARS.right.ry}
+              fill={palette.ear}
+              opacity={0.95}
+              transform={`rotate(${EARS.right.rotate} ${EARS.right.cx} ${EARS.right.cy})`}
+            />
+            {pattern === "tabby" && (
+              <G
+                stroke={palette.marking}
+                strokeWidth={14}
+                strokeLinecap="round"
+                opacity={0.9}
+              >
+                {FOREHEAD_STRIPES.map((d) => (
+                  <Path key={d} d={d} fill="none" />
+                ))}
+              </G>
+            )}
+          </G>
           {/* Румянец рисуем до морды, чтобы её край мягко перекрывал щёки. */}
           {expression.blush > 0 && (
-            <G opacity={expression.blush}>
+            <AnimatedG animatedProps={blushProps}>
               <Ellipse
                 cx={BLUSH.left.cx}
                 cy={BLUSH.left.cy}
@@ -560,7 +672,7 @@ export default function CompanionCat({
                 ry={BLUSH.ry}
                 fill={palette.blush}
               />
-            </G>
+            </AnimatedG>
           )}
           <Path d={NOSE} fill={palette.nose} stroke={palette.nose} strokeWidth={0.0309426} />
           {expression.tongue && (

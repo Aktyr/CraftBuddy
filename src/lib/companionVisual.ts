@@ -18,7 +18,10 @@ export interface CompanionExpression {
   sweat: boolean;
   /** Звёзды вокруг головы на повышении уровня. */
   stars: boolean;
-  /** Непрозрачность румяных щёчек: 0 — нет, 1 — ярко. */
+  /**
+   * Непрозрачность румяных щёчек: 0 — нет, 1 — ярко. Румянец — часть
+   * состояния «подвыпил», а не постоянная деталь морды.
+   */
   blush: number;
 }
 
@@ -30,7 +33,7 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "none",
     sweat: false,
     stars: false,
-    blush: 0.22,
+    blush: 0,
   },
   happy: {
     eyeOpen: 0.55,
@@ -39,7 +42,7 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "smile",
     sweat: false,
     stars: false,
-    blush: 0.5,
+    blush: 0.46,
   },
   cheerful: {
     eyeOpen: 0.35,
@@ -57,16 +60,17 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "frown",
     sweat: true,
     stars: false,
-    blush: 0.18,
+    blush: 0,
   },
   critical: {
     eyeOpen: 1.15,
     pupilShift: 0,
     tongue: false,
     mouth: "open",
-    sweat: false,
+    // Перепил: румянец уходит, остаётся только капля пота.
+    sweat: true,
     stars: false,
-    blush: 0.12,
+    blush: 0,
   },
   forecast: {
     eyeOpen: 0.9,
@@ -75,7 +79,7 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "frown",
     sweat: true,
     stars: false,
-    blush: 0.2,
+    blush: 0,
   },
   levelUp: {
     eyeOpen: 0.4,
@@ -84,7 +88,7 @@ const EXPRESSIONS: Record<CompanionState, CompanionExpression> = {
     mouth: "smile",
     sweat: false,
     stars: true,
-    blush: 0.55,
+    blush: 0,
   },
 };
 
@@ -96,63 +100,94 @@ export function getCompanionExpression(
 
 export type CompanionSkin = "classic" | "ginger" | "snow" | "tuxedo";
 
+/** Тип окраса: от него зависит, какие отметины рисуются поверх тела. */
+export type CompanionPattern = "tabby" | "tuxedo";
+
 export interface CompanionPalette {
+  /** Основной цвет шерсти. */
   body: string;
+  /** Грудь, живот и морда. */
   belly: string;
+  /** Полоски табби и другие отметины поверх шерсти. */
+  marking: string;
+  /** Внутренняя часть уха. */
+  ear: string;
   eye: string;
   pupil: string;
   nose: string;
   tongue: string;
-  /** Цвет усов и других мелких деталей. */
+  /** Усы и мелкие детали. */
   detail: string;
   /** Цвет румянца на щеках. */
   blush: string;
+  /** Контур силуэта: держит светлые окрасы на светлом фоне. */
+  outline: string;
 }
 
 /**
- * Окрасы подобраны так, чтобы даже силуэт головы отличался: тёплый серый
- * табби, рыжий, снежный и чёрный смокинг с белой манишкой. Глаза тоже
- * контрастные — зелёные, янтарные и голубые.
+ * Окрасы разведены по температуре и светлоте, чтобы коты читались даже
+ * миниатюрами: тёплый дымчатый табби, рыжий, холодный серебристый табби
+ * и классический смокинг. У каждого есть свой акцент — полоски, контрастная
+ * манишка или белая морда, — за который цепляется глаз.
  */
 export const COMPANION_SKINS: Record<CompanionSkin, CompanionPalette> = {
   classic: {
-    body: "#8D919B",
-    belly: "#F7F1E6",
-    eye: "#9ACD6B",
-    pupil: "#233024",
+    body: "#8B8F98",
+    belly: "#F5EFE4",
+    marking: "#5C6270",
+    ear: "#C58C8C",
+    eye: "#8FC45A",
+    pupil: "#222C21",
     nose: "#D98C8C",
     tongue: "#C96B8E",
-    detail: "#5B6270",
-    blush: "#F0A3A3",
+    detail: "#4C525E",
+    blush: "#F09A9A",
+    outline: "#565C68",
   },
   ginger: {
-    body: "#D97706",
-    belly: "#FEF3C7",
-    eye: "#F7D154",
-    pupil: "#3F2410",
-    nose: "#C68282",
+    body: "#DE8A3A",
+    belly: "#FBEDD6",
+    marking: "#A95A18",
+    ear: "#CE7A66",
+    eye: "#F4C84F",
+    pupil: "#3A2110",
+    nose: "#C97B6E",
     tongue: "#CD6095",
-    detail: "#92400E",
-    blush: "#F28B82",
+    detail: "#8A4315",
+    blush: "#F08A72",
+    outline: "#A85A1B",
   },
   snow: {
-    body: "#E9E4DC",
-    belly: "#FFFFFF",
-    eye: "#7FB5E8",
-    pupil: "#2B3A4A",
-    nose: "#F2A0B8",
-    tongue: "#F472B6",
-    detail: "#A8A29E",
-    blush: "#F7A8B8",
+    body: "#B7CADD",
+    belly: "#FAFCFF",
+    marking: "#6484A3",
+    ear: "#D9A0AC",
+    eye: "#3F86C9",
+    pupil: "#1E2A38",
+    nose: "#EBA3B4",
+    tongue: "#E58FA8",
+    detail: "#7E8FA2",
+    blush: "#F2A7B4",
+    outline: "#8CA0B5",
   },
   tuxedo: {
-    body: "#1F232B",
+    body: "#232833",
     belly: "#FFFFFF",
+    marking: "#FFFFFF",
+    ear: "#C98A98",
     eye: "#F5C542",
     pupil: "#121212",
     nose: "#E8A0A0",
     tongue: "#CD6095",
     detail: "#111827",
     blush: "#E58A8A",
+    outline: "#11151C",
   },
+};
+
+export const COMPANION_PATTERNS: Record<CompanionSkin, CompanionPattern> = {
+  classic: "tabby",
+  ginger: "tabby",
+  snow: "tabby",
+  tuxedo: "tuxedo",
 };

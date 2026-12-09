@@ -1,4 +1,5 @@
 import {
+  COMPANION_PATTERNS,
   COMPANION_SKINS,
   CompanionSkin,
   getCompanionExpression,
@@ -57,6 +58,21 @@ describe("getCompanionExpression", () => {
     expect(getCompanionExpression("idle").sweat).toBe(false);
   });
 
+  it("оставляет каплю пота при перепиве", () => {
+    expect(getCompanionExpression("critical").sweat).toBe(true);
+  });
+
+  it("показывает румянец только в подвыпивших состояниях", () => {
+    expect(getCompanionExpression("idle").blush).toBe(0);
+    expect(getCompanionExpression("happy").blush).toBeGreaterThan(0);
+    expect(getCompanionExpression("cheerful").blush).toBeGreaterThan(
+      getCompanionExpression("happy").blush,
+    );
+    expect(getCompanionExpression("warning").blush).toBe(0);
+    expect(getCompanionExpression("forecast").blush).toBe(0);
+    expect(getCompanionExpression("critical").blush).toBe(0);
+  });
+
   it("включает звёзды только на повышении уровня", () => {
     expect(getCompanionExpression("levelUp").stars).toBe(true);
 
@@ -87,5 +103,15 @@ describe("COMPANION_SKINS", () => {
   it("отличает основной цвет тела у разных скинов", () => {
     const bodies = new Set(SKINS.map((skin) => COMPANION_SKINS[skin].body));
     expect(bodies.size).toBe(SKINS.length);
+  });
+
+  it("у каждого окраса есть свой узор", () => {
+    for (const skin of SKINS) {
+      expect(COMPANION_PATTERNS[skin]).toBeDefined();
+    }
+    expect(COMPANION_PATTERNS.classic).toBe("tabby");
+    expect(COMPANION_PATTERNS.ginger).toBe("tabby");
+    expect(COMPANION_PATTERNS.snow).toBe("tabby");
+    expect(COMPANION_PATTERNS.tuxedo).toBe("tuxedo");
   });
 });
