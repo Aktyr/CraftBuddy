@@ -48,8 +48,8 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "predeploy": "npm run build",
-    "deploy": "gh-pages -d dist",
+    "predeploy": "npm run build && node ./scripts/prepare-pages.js",
+    "deploy": "gh-pages -d dist --dotfiles",
     "build": "expo export --platform web",
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
