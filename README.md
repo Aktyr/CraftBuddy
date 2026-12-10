@@ -225,6 +225,7 @@ src/
 public/vk-callback.html     # Статический возврат VK для GitHub Pages
 public/privacy.html         # Политика конфиденциальности для Google Play
 scripts/generate-icons.js   # Генерация иконки, adaptive-слоёв и сплэша
+scripts/prepare-pages.js    # Подготовка dist к публикации на GitHub Pages
 docs/PLAY.md                # Чек-лист публикации в Google Play
 server/                     # Необязательный FastAPI-бэкенд
 eas.json                    # Профили EAS Build (preview / production)
