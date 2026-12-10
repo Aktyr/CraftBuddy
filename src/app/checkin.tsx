@@ -110,14 +110,14 @@ export default function CheckinScreen() {
           <View style={styles.blockedContainer}>
             <Text style={styles.blockedTitle}>
               {blockReason === "hard"
-                ? "Критический уровень BAC"
+                ? "Критический уровень алкоголя в крови"
                 : blockReason === "forecast"
                   ? "Прогноз превышения лимита"
                   : "Лимит превышен"}
             </Text>
             <Text style={styles.blockedText}>
               {blockReason === "hard"
-                ? "BAC слишком высок. Подождите, пока алкоголь выветрится."
+                ? "Алкоголь в крови ещё слишком высок. Подождите, пока он выветрится."
                 : blockReason === "forecast"
                   ? "Прогнозируется опасный уровень опьянения. Подождите."
                   : "Добавление пива заблокировано. Выпейте воды или подождите."}
@@ -190,7 +190,7 @@ export default function CheckinScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         Alert.alert(
           "Добавление заблокировано",
-          "Превышен лимит BAC или сработал превентивный запрет. Выпейте воды или подождите.",
+          "Превышен лимит алкоголя в крови или сработал превентивный запрет. Выпейте воды или подождите.",
         );
       }
     }

@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { DrawerActions } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { Link, useFocusEffect, useNavigation } from "expo-router";
@@ -17,17 +18,35 @@ import {
   getCompanionState,
   isWaterActive,
 } from "../../lib/companion";
+import { DEFAULT_COMPANION_SKIN } from "../../lib/companionVisual";
 import {
+  BAC_HAPPY,
   BAC_HARD_LIMIT,
+  BAC_LIMIT,
   LEVEL_XP,
   WATER_UNLOCK_MIN,
 } from "../../lib/constants";
 import { computeStats } from "../../lib/stats";
-import { DEFAULT_COMPANION_SKIN } from "../../lib/companionVisual";
 import { colors } from "../../lib/theme";
 import { useAppStore } from "../../store/useAppStore";
 
 const LEVEL_UP_DISPLAY_MS = 2000;
+
+/** Промилле с запятой, как принято в русской типографике. */
+function formatPermille(value: number, digits = 3): string {
+  return value.toFixed(digits).replace(".", ",");
+}
+
+/** Пояснение BAC: что это, в чём измеряется и где проходят пределы. */
+const BAC_INFO = [
+  "BAC (Blood Alcohol Concentration) — это концентрация алкоголя в крови. Показываем её в промилле (‰): 0,5 ‰ значит 0,5 грамма чистого спирта на литр крови.",
+  "",
+  `До ${formatPermille(BAC_HAPPY, 1)} ‰ — лёгкое опьянение.`,
+  `${formatPermille(BAC_LIMIT, 1)} ‰ — предел: добавление пива блокируется, пока не выпьете воды.`,
+  `${formatPermille(BAC_HARD_LIMIT, 1)} ‰ — критический уровень: блокировка снимается только временем.`,
+  "",
+  "Значение рассчитывается по формуле Видмарка с учётом веса, пола и времени. Это оценка, а не медицинский прибор.",
+].join("\n");
 
 export default function Home() {
   const insets = useSafeAreaInsets();
@@ -45,7 +64,7 @@ export default function Home() {
   const [info, setInfo] = useState<{
     title: string;
     message: string;
-    icon: "water" | "refresh";
+    icon: "water" | "refresh" | "information-circle";
   } | null>(null);
   const prevLevelRef = useRef(Math.floor(xp / LEVEL_XP));
 
@@ -123,7 +142,28 @@ export default function Home() {
             skin={profile.catSkin ?? DEFAULT_COMPANION_SKIN}
           />
         </View>
-        <Text style={styles.bac}>BAC: {bac.toFixed(3)}</Text>
+        <Pressable
+          style={styles.bacBlock}
+          onPress={() =>
+            setInfo({
+              title: "Что такое BAC?",
+              message: BAC_INFO,
+              icon: "information-circle",
+            })
+          }
+          accessibilityRole="button"
+          accessibilityLabel={`Алкоголь в крови, ${formatPermille(bac)} промилле. Нажмите, чтобы узнать подробнее`}
+        >
+          <View style={styles.bacLabelRow}>
+            <Text style={styles.bacLabel}>Алкоголь в крови (BAC)</Text>
+            <Ionicons
+              name="information-circle-outline"
+              size={16}
+              color={colors.textSecondary}
+            />
+          </View>
+          <Text style={styles.bac}>{formatPermille(bac)} ‰</Text>
+        </Pressable>
         <Text style={styles.muted}>
           Чекинов: {activeCheckins.length} · XP: {xp} · Ур.
           {Math.floor(xp / LEVEL_XP) + 1}
@@ -138,12 +178,12 @@ export default function Home() {
           <View style={styles.blocked}>
             <Text style={styles.blockedTitle}>Критический уровень</Text>
             <Text style={styles.blockedText}>
-              BAC слишком высок. Виртуальная вода не поможет. Пожалуйста,
-              подождите, пока алкоголь выветрится.
+              Алкоголь в крови слишком высок. Виртуальная вода не поможет.
+              Пожалуйста, подождите, пока алкоголь выветрится.
             </Text>
             <Text style={styles.hardBlockHint}>
-              Текущий BAC: {bac.toFixed(2)} (макс. для разблокировки:
-              {BAC_HARD_LIMIT})
+              Сейчас: {formatPermille(bac, 2)} ‰ (разблокировка при{" "}
+              {formatPermille(BAC_HARD_LIMIT, 1)} ‰)
             </Text>
             {__DEV__ && (
               <Pressable
@@ -264,12 +304,27 @@ const styles = StyleSheet.create({
     width: "100%",
     marginTop: 4,
   },
+  bacBlock: {
+    alignItems: "center",
+    marginTop: 8,
+    marginBottom: 2,
+    paddingHorizontal: 8,
+  },
+  bacLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginBottom: 2,
+  },
+  bacLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.textSecondary,
+  },
   bac: {
     fontSize: 36,
     fontWeight: "bold",
     color: colors.textPrimary,
-    marginBottom: 4,
-    marginTop: 8,
   },
   muted: { fontSize: 13, color: colors.textSecondary, marginBottom: 8 },
   statsRow: {

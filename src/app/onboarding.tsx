@@ -55,7 +55,7 @@ function OnboardingForm() {
     <View style={styles.container}>
       <Text style={styles.title}>CraftBuddy</Text>
       <Text style={styles.subtitle}>
-        Немного о вас — нужно для расчёта BAC
+        Немного о вас — нужно для расчёта алкоголя в крови (BAC)
       </Text>
       {fullName ? (
         <Text style={styles.account}>VK: {fullName}</Text>

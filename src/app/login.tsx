@@ -43,7 +43,8 @@ export default function LoginScreen() {
 
         <Text style={styles.title}>CraftBuddy</Text>
         <Text style={styles.subtitle}>
-          Дневник пива с расчётом BAC, достижениями и историей дегустаций.
+          Дневник пива с расчётом алкоголя в крови (BAC), достижениями и историей
+          дегустаций.
         </Text>
 
         <View style={styles.card}>

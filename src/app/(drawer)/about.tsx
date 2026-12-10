@@ -3,7 +3,11 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
 import {
+  BAC_HAPPY,
+  BAC_HARD_LIMIT,
+  BAC_LIMIT,
   LEVEL_XP,
+  WATER_UNLOCK_MIN,
   XP_DUPLICATE,
   XP_NEW_BEER,
   XP_PER_ACHIEVEMENT,
@@ -23,6 +27,11 @@ function openLink(url: string): void {
   });
 }
 
+/** Промилле с запятой, как принято в русской типографике. */
+function permille(value: number): string {
+  return `${value.toFixed(1).replace(".", ",")} ‰`;
+}
+
 export default function AboutScreen() {
   const insets = useSafeAreaInsets();
   const version = Constants.expoConfig?.version ?? "1.0.0";
@@ -38,23 +47,47 @@ export default function AboutScreen() {
       >
         <Text style={styles.subtitle}>CraftBuddy v{version}</Text>
         <Text style={styles.body}>
-          Умный трекер дегустации пива с виртуальным компаньоном. Приложение
-          рассчитывает уровень алкоголя в крови по формуле Видмарка,
-          предупреждает о превышении лимита и геймифицирует процесс дегустации
-          через систему достижений и опыта.
+          Дневник дегустации пива с котом-компаньоном. Приложение считает
+          концентрацию алкоголя в крови, предупреждает о превышении предела,
+          ведёт историю сортов и награждает за новые открытия.
         </Text>
 
-        <Text style={styles.sectionTitle}>Как это работает</Text>
+        <Text style={styles.sectionTitle}>Что умеет</Text>
+        <Text style={styles.bullet}>
+          • расчёт алкоголя в крови (BAC) и прогноз пика;
+        </Text>
+        <Text style={styles.bullet}>
+          • история чекинов с фильтрами, сортировкой и поиском;
+        </Text>
+        <Text style={styles.bullet}>
+          • 5 форм бокалов и 4 окраса кота-компаньона;
+        </Text>
+        <Text style={styles.bullet}>• достижения, опыт и уровни;</Text>
+        <Text style={styles.bullet}>
+          • лента отзывов о пиве с поиском по сортам;
+        </Text>
+        <Text style={styles.bullet}>• сканирование штрихкодов;</Text>
+        <Text style={styles.bullet}>
+          • работа без интернета — данные хранятся на устройстве.
+        </Text>
+
+        <Text style={styles.sectionTitle}>Что такое BAC</Text>
         <Text style={styles.body}>
-          При первом запуске вы указываете вес и пол — эти параметры нужны для
-          расчёта BAC. Каждый чекин (добавленный вручную или через сканер
-          штрихкода) влияет на график опьянения. Виртуальный компаньон меняет
-          поведение в зависимости от текущего уровня алкоголя.
+          BAC (Blood Alcohol Concentration) — это концентрация алкоголя в
+          крови. В приложении она показывается в промилле (‰): 0,5 ‰ значит
+          0,5 грамма чистого спирта на литр крови. Чем выше значение, тем
+          сильнее опьянение.
+        </Text>
+        <Text style={styles.body}>
+          Ориентиры в приложении: до {permille(BAC_HAPPY)} — лёгкое
+          опьянение; {permille(BAC_LIMIT)} — предел, после которого добавление
+          пива блокируется; {permille(BAC_HARD_LIMIT)} — критический уровень.
         </Text>
 
         <Text style={styles.sectionTitle}>Как считается BAC</Text>
         <Text style={styles.body}>
-          Используется формула Видмарка. Результат показывается в промилле (‰):
+          Используется формула Видмарка. Доза поднимает отображаемый уровень
+          сразу, а прогноз пика дополнительно учитывает всасывание алкоголя:
         </Text>
         <View style={styles.formula}>
           <Text style={styles.formulaText}>BAC = A / (r × m) − β × t</Text>
@@ -63,9 +96,7 @@ export default function AboutScreen() {
           • A — количество чистого спирта: объём (мл) × крепость (%) / 100 ×
           0,789
         </Text>
-        <Text style={styles.bullet}>
-          • m — масса тела в килограммах
-        </Text>
+        <Text style={styles.bullet}>• m — масса тела в килограммах</Text>
         <Text style={styles.bullet}>
           • r — коэффициент распределения: 0,68 для мужчин и 0,55 для женщин
         </Text>
@@ -73,15 +104,18 @@ export default function AboutScreen() {
           • β — скорость выведения, около 0,15 ‰ в час
         </Text>
         <Text style={styles.bullet}>• t — время с момента употребления</Text>
-        <Text style={styles.body}>
-          Приложение также строит прогноз пика: он учитывает всасывание алкоголя
-          и помогает заметить опасную динамику до того, как уровень достигнет
-          предела.
-        </Text>
         <Text style={styles.warning}>
           BAC — расчётная оценка, а не медицинский прибор. Не используйте её как
           единственный аргумент при решении садиться за руль или принимать
           медицинские решения.
+        </Text>
+
+        <Text style={styles.sectionTitle}>Как это работает</Text>
+        <Text style={styles.body}>
+          При первом запуске вы указываете вес и пол — эти параметры нужны для
+          расчёта BAC. Каждый чекин (добавленный вручную или через сканер
+          штрихкода) влияет на уровень в бокале и на прогноз. Виртуальный
+          компаньон меняет поведение в зависимости от уровня алкоголя в крови.
         </Text>
 
         <Text style={styles.sectionTitle}>Система опыта</Text>
@@ -96,21 +130,26 @@ export default function AboutScreen() {
         </Text>
         <Text style={styles.body}>
           Каждые {LEVEL_XP} XP повышают ваш уровень. Компаньон радуется
-          повышению уровня и меняет поведение в зависимости от уровня BAC.
+          повышению уровня и меняет поведение в зависимости от BAC.
         </Text>
 
         <Text style={styles.sectionTitle}>Безопасность</Text>
         <Text style={styles.body}>
-          При превышении BAC 0,8 ‰ добавление пива блокируется. Снять блокировку
-          можно «стаканом воды» на 10 минут. При критическом уровне (1,5 ‰)
-          блокировка абсолютна — только время.
+          При {permille(BAC_LIMIT)} и выше добавление пива блокируется.
+          «Стакан воды» открывает доступ на {WATER_UNLOCK_MIN} минут, но не
+          снижает BAC. Если прогноз пика в ближайшие 2 часа превышает предел,
+          чекин блокируется заранее. При критическом уровне{" "}
+          {permille(BAC_HARD_LIMIT)} блокировка абсолютна — поможет только
+          время.
         </Text>
 
         <Text style={styles.sectionTitle}>Данные и конфиденциальность</Text>
         <Text style={styles.body}>
           Профиль, история и достижения хранятся на устройстве. VK ID
-          используется только для входа и однократной проверки возраста; дата
-          рождения не сохраняется. Подробности — в политике конфиденциальности.
+          используется для входа и однократной проверки возраста 18+: имя и
+          аватар из VK остаются в локальном профиле, дата рождения не
+          сохраняется. Приложение не продаёт алкоголь и не содержит рекламы.
+          Подробности — в политике конфиденциальности.
         </Text>
         <Pressable
           accessibilityRole="link"
@@ -121,8 +160,9 @@ export default function AboutScreen() {
 
         <Text style={styles.sectionTitle}>Источники отзывов</Text>
         <Text style={styles.body}>
-          Тексты отзывов и обзоров собраны парсером из открытых страниц. Полные
-          тексты и первоисточники доступны по ссылкам:
+          Лента отзывов собрана парсером из открытых страниц Winestyle.ru и
+          Pivo.by и сохранена в приложении на момент сборки. Полные тексты и
+          первоисточники доступны по ссылкам:
         </Text>
         <Pressable
           accessibilityRole="link"
@@ -136,13 +176,13 @@ export default function AboutScreen() {
 
         <Text style={styles.sectionTitle}>Технологии</Text>
         <Text style={styles.body}>
-          React Native, Expo SDK 58, Zustand, Reanimated, react-native-svg,
-          expo-camera, expo-haptics, AsyncStorage.
+          React Native, Expo SDK 58, Expo Router, Zustand, Reanimated,
+          react-native-svg, expo-camera, expo-haptics, AsyncStorage, VK ID OAuth.
         </Text>
 
         <Text style={styles.sectionTitle}>Лицензия и поддержка</Text>
         <Text style={styles.body}>
-          Исходный код распространяется по лицензии MIT с указанием автора.
+          Исходный код распространяется по лицензии MIT. Автор — Aktyr.
           Сообщения об ошибках и предложения — в GitHub Issues.
         </Text>
         <Pressable
