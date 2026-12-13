@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +15,8 @@ class Settings(BaseSettings):
     access_token_ttl_seconds: int = 30 * 24 * 60 * 60
     refresh_token_ttl_seconds: int = 90 * 24 * 60 * 60
     ticket_ttl_seconds: int = 120
+    supabase_url: str = ""
+    supabase_service_role_key: SecretStr = SecretStr("")
 
     vk_client_id: str = ""
     vk_authorize_url: str = "https://id.vk.ru/authorize"

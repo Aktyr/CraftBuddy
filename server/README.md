@@ -180,6 +180,26 @@ py -m app.parsers --source pivo.by     # только один источник
 браузерному User-Agent: без него приходит 403, поэтому запросы идут с обычным
 UA, а при недоступности сайта остаётся снапшот.
 
+### Загрузка отзывов в Supabase
+
+`app.parsers.supabase_ingest` использует те же адаптеры, но пишет напрямую в
+Supabase через PostgREST, не используя SQLite. Перед первым запуском примените
+миграции схемы в Supabase. На сервере задайте `SUPABASE_URL` и
+`SUPABASE_SERVICE_ROLE_KEY` в `server/.env` или в secret-хранилище CI. Не
+добавляйте service-role ключ в Expo env, репозиторий или клиентское приложение.
+
+```bash
+cd server
+py -m app.parsers.supabase_ingest                 # из локальных снапшотов
+py -m app.parsers.supabase_ingest --live          # загрузить текущие страницы
+py -m app.parsers.supabase_ingest --live --source winestyle.ru
+```
+
+Загрузчик связывает отзыв с пивом по источнику и названию, создаёт недостающие
+карточки со стабильными UUID и делает upsert по ID отзыва. Повторный запуск
+без изменений не создаёт дубликаты; в отчёте отдельно указаны новые,
+обновлённые и неизменившиеся отзывы.
+
 ## Формат данных
 
 Тела запросов и ответов — camelCase, как в TypeScript-клиенте: `beerName`, `volumeMl`,
