@@ -200,6 +200,15 @@ py -m app.parsers.supabase_ingest --live --source winestyle.ru
 без изменений не создаёт дубликаты; в отчёте отдельно указаны новые,
 обновлённые и неизменившиеся отзывы.
 
+### Автоматический запуск
+
+`.github/workflows/parse-reviews.yml` запускает загрузчик каждый день в 03:00 UTC
+и вручную через Actions → parse-reviews → Run workflow. В GitHub добавьте
+секреты `SUPABASE_URL` и `SUPABASE_SERVICE_ROLE_KEY` (Settings → Secrets and
+variables → Actions). Ежедневный запрос к базе также не даёт Free-проекту
+Supabase уйти в паузу по неактивности: даже при сбое источников worker делает
+контрольный запрос к таблице `beers` и при необходимости берёт локальный снапшот.
+
 ## Формат данных
 
 Тела запросов и ответов — camelCase, как в TypeScript-клиенте: `beerName`, `volumeMl`,

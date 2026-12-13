@@ -4,6 +4,7 @@ import json
 
 import httpx
 
+from app.parsers import supabase_ingest
 from app.parsers.base import ParsedReview
 from app.parsers.supabase_ingest import SupabaseReviewSink
 
@@ -96,3 +97,41 @@ def test_supabase_sink_leaves_unmatched_article_without_beer():
 
     assert result.created == 1
     assert "beers" not in request_tables
+
+
+def test_supabase_sink_ping_touches_beer_table():
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json=[])
+
+    client = httpx.Client(
+        base_url="https://example.supabase.co/rest/v1/",
+        transport=httpx.MockTransport(handler),
+    )
+    with SupabaseReviewSink(
+        "https://example.supabase.co", "test-service-key", client=client
+    ) as sink:
+        sink.ping()
+    client.close()
+
+    assert [(r.method, r.url.path.rsplit("/", 1)[-1]) for r in requests] == [
+        ("GET", "beers")
+    ]
+    assert requests[0].url.params["limit"] == "1"
+
+
+def test_collect_falls_back_to_snapshot_when_live_fails(monkeypatch):
+    calls: list[bool] = []
+
+    def fake_collect(source: str, *, live: bool = False) -> list[ParsedReview]:
+        calls.append(live)
+        if live:
+            raise RuntimeError("network down")
+        return []
+
+    monkeypatch.setattr(supabase_ingest.ingest, "collect", fake_collect)
+
+    assert supabase_ingest._collect("winestyle.ru", live=True) == []
+    assert calls == [True, False]

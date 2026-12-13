@@ -7,10 +7,11 @@
 from __future__ import annotations
 
 import argparse
+import sys
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
-import uuid
 
 import httpx
 
@@ -118,6 +119,10 @@ class SupabaseReviewSink:
                 headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
             )
             response.raise_for_status()
+
+    def ping(self) -> None:
+        """Проверяет доступ к базе и создаёт активность для Free-плана."""
+        self._get_rows("beers", params={"select": "id", "limit": "1"})
 
     def _load_beer_catalog(self) -> dict[tuple[str, str], str]:
         catalog: dict[tuple[str, str], str] = {}
@@ -252,6 +257,20 @@ class SupabaseReviewSink:
         return UpsertCounts(created, updated, unchanged)
 
 
+def _collect(source: str, *, live: bool) -> list[ParsedReview]:
+    """Читает источник, а при сбое live-загрузки откатывается на снапшот."""
+    if not live:
+        return ingest.collect(source, live=False)
+    try:
+        return ingest.collect(source, live=True)
+    except Exception as exc:
+        print(
+            f"{source}: не удалось загрузить страницу ({exc}); беру снапшот.",
+            file=sys.stderr,
+        )
+        return ingest.collect(source, live=False)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m app.parsers.supabase_ingest",
@@ -270,16 +289,37 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    sources = args.source or sorted(ingest.ADAPTERS)
     key = settings.supabase_service_role_key.get_secret_value()
-    with SupabaseReviewSink(settings.supabase_url, key) as sink:
-        for source in args.source or sorted(ingest.ADAPTERS):
-            parsed = ingest.collect(source, live=args.live)
-            result = sink.upsert(parsed)
+    try:
+        sink = SupabaseReviewSink(settings.supabase_url, key)
+    except ValueError as exc:
+        print(f"Ошибка конфигурации Supabase: {exc}", file=sys.stderr)
+        return 1
+
+    source_failures = 0
+    with sink:
+        for source in sources:
+            try:
+                result = sink.upsert(_collect(source, live=args.live))
+            except Exception as exc:
+                source_failures += 1
+                print(f"{source}: ошибка — {exc}", file=sys.stderr)
+                continue
             print(
                 f"{source}: новых {result.created}, обновлено {result.updated}, "
                 f"без изменений {result.unchanged}"
             )
-    return 0
+
+        # Даже если все источники недоступны, запрос к базе не даёт
+        # Free-проекту Supabase уйти в паузу по неактивности.
+        try:
+            sink.ping()
+        except Exception as exc:
+            print(f"Не удалось проверить доступ к Supabase: {exc}", file=sys.stderr)
+            return 1
+
+    return 1 if source_failures == len(sources) else 0
 
 
 if __name__ == "__main__":
