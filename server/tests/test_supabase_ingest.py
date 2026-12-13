@@ -8,6 +8,7 @@ import pytest
 from app.parsers import supabase_ingest
 from app.parsers.base import ParsedReview
 from app.parsers.supabase_ingest import SupabaseReviewSink
+from app.postgrest import auth_headers, project_host
 
 
 def test_supabase_sink_inserts_then_skips_unchanged_review():
@@ -124,7 +125,7 @@ def test_supabase_sink_ping_touches_beer_table():
 
 
 def test_secret_key_is_sent_only_in_apikey_header():
-    headers = supabase_ingest._auth_headers("sb_secret_example")
+    headers = auth_headers("sb_secret_example")
 
     assert headers["apikey"] == "sb_secret_example"
     assert "Authorization" not in headers
@@ -159,19 +160,19 @@ def test_http_error_includes_status_and_body():
 
 def test_host_is_extracted_from_project_url():
     assert (
-        supabase_ingest._supabase_host(' https://abc.supabase.co/\n')
+        project_host(' https://abc.supabase.co/\n')
         == "abc.supabase.co"
     )
 
 
 def test_url_is_rejected_without_https_scheme():
     with pytest.raises(ValueError, match="SUPABASE_URL"):
-        supabase_ingest._supabase_host("abc.supabase.co")
+        project_host("abc.supabase.co")
 
 
 def test_legacy_jwt_is_sent_in_both_headers():
     token = "header.payload.signature"
-    headers = supabase_ingest._auth_headers(token)
+    headers = auth_headers(token)
 
     assert headers["apikey"] == token
     assert headers["Authorization"] == f"Bearer {token}"

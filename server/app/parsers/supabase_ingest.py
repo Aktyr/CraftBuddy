@@ -12,16 +12,14 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urlsplit
-
-import httpx
 
 from ..config import settings
+from ..postgrest import BATCH_SIZE as _BATCH_SIZE
+from ..postgrest import PostgrestClient
 from . import ingest
 from .base import ParsedReview
 
 _PAGE_SIZE = 1000
-_BATCH_SIZE = 100
 
 
 @dataclass(frozen=True)
@@ -29,44 +27,6 @@ class UpsertCounts:
     created: int = 0
     updated: int = 0
     unchanged: int = 0
-
-
-def _auth_headers(key: str) -> dict[str, str]:
-    """Заголовки PostgREST для legacy-JWT и новых secret-ключей.
-
-    Новые ключи ``sb_secret_...`` передаются только в ``apikey``: они не JWT,
-    и Supabase не рекомендует отправлять их в ``Authorization``.
-    """
-    headers = {"apikey": key, "Accept": "application/json"}
-    if key.count(".") == 2:
-        headers["Authorization"] = f"Bearer {key}"
-    return headers
-
-
-def _supabase_host(url: str) -> str:
-    """Возвращает хост проекта и отсекает типичные ошибки копирования.
-
-    Значение секрета часто приходит с лишними кавычками, пробелом или без
-    схемы. В таком случае httpx падает на резолве имени, поэтому лучше сказать
-    об этом прямо, чем показывать «Name or service not known».
-    """
-    parts = urlsplit(url.strip().strip('"').strip("'"))
-    if parts.scheme != "https" or not parts.hostname:
-        raise ValueError(
-            "SUPABASE_URL должен быть вида https://<project-ref>.supabase.co "
-            f"(получено {len(url.strip())} символов без корректного хоста)."
-        )
-    return parts.hostname
-
-
-def _raise_for_status(response: httpx.Response, table: str) -> None:
-    """Поднимает ошибку с телом ответа: лог Actions должен объяснять причину."""
-    if response.is_success:
-        return
-    body = " ".join(response.text.split())[:300]
-    raise RuntimeError(
-        f"Supabase {table}: HTTP {response.status_code} — {body or 'пустой ответ'}"
-    )
 
 
 def _beer_key(source: str, name: str) -> tuple[str, str]:
@@ -100,72 +60,13 @@ def _same_review(existing: dict[str, Any], desired: dict[str, Any]) -> bool:
     )
 
 
-class SupabaseReviewSink:
-    """Минимальный PostgREST-клиент для публикации каталога и отзывов."""
-
-    def __init__(
-        self,
-        url: str,
-        service_role_key: str,
-        *,
-        client: httpx.Client | None = None,
-    ) -> None:
-        if not url.strip():
-            raise ValueError("SUPABASE_URL не задан.")
-        if not service_role_key.strip():
-            raise ValueError("SUPABASE_SERVICE_ROLE_KEY не задан.")
-
-        self.host = _supabase_host(url)
-        self._owns_client = client is None
-        self._client = client or httpx.Client(
-            # Ключи и URL из секретов GitHub часто приходят с переводом строки:
-            # такой заголовок httpx отвергает ещё до запроса.
-            base_url=f"{url.strip().rstrip('/')}/rest/v1/",
-            headers=_auth_headers(service_role_key.strip()),
-            timeout=30,
-        )
-
-    def close(self) -> None:
-        if self._owns_client:
-            self._client.close()
-
-    def __enter__(self) -> SupabaseReviewSink:
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        self.close()
-
-    def _get_rows(
-        self, table: str, *, params: dict[str, str] | None = None
-    ) -> list[dict[str, Any]]:
-        response = self._client.get(table, params=params)
-        _raise_for_status(response, table)
-        rows = response.json()
-        if not isinstance(rows, list) or not all(
-            isinstance(row, dict) for row in rows
-        ):
-            raise ValueError(f"Supabase вернул неверный формат для {table}.")
-        return rows
-
-    def _post_rows(self, table: str, rows: list[dict[str, Any]]) -> None:
-        for offset in range(0, len(rows), _BATCH_SIZE):
-            batch = rows[offset : offset + _BATCH_SIZE]
-            response = self._client.post(
-                table,
-                params={"on_conflict": "id"},
-                json=batch,
-                headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
-            )
-            _raise_for_status(response, table)
-
-    def ping(self) -> None:
-        """Проверяет доступ к базе и создаёт активность для Free-плана."""
-        self._get_rows("beers", params={"select": "id", "limit": "1"})
+class SupabaseReviewSink(PostgrestClient):
+    """Публикация каталога пива и отзывов в Supabase."""
 
     def _load_beer_catalog(self) -> dict[tuple[str, str], str]:
         catalog: dict[tuple[str, str], str] = {}
         for offset in range(0, 100_000, _PAGE_SIZE):
-            rows = self._get_rows(
+            rows = self.get_rows(
                 "beers",
                 params={
                     "select": "id,name,source",
@@ -222,7 +123,7 @@ class SupabaseReviewSink:
             catalog[key] = beer_id
 
         if pending:
-            self._post_rows("beers", list(pending.values()))
+            self.post_rows("beers", list(pending.values()))
         return catalog
 
     def _load_existing_reviews(
@@ -234,7 +135,7 @@ class SupabaseReviewSink:
             batch = ids[offset : offset + _BATCH_SIZE]
             if not batch:
                 continue
-            rows = self._get_rows(
+            rows = self.get_rows(
                 "reviews",
                 params={
                     "select": (
@@ -291,7 +192,7 @@ class SupabaseReviewSink:
                 changed.append(row)
 
         if changed:
-            self._post_rows("reviews", changed)
+            self.post_rows("reviews", changed)
         return UpsertCounts(created, updated, unchanged)
 
 
