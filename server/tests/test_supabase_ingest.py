@@ -122,6 +122,21 @@ def test_supabase_sink_ping_touches_beer_table():
     assert requests[0].url.params["limit"] == "1"
 
 
+def test_secret_key_is_sent_only_in_apikey_header():
+    headers = supabase_ingest._auth_headers("sb_secret_example")
+
+    assert headers["apikey"] == "sb_secret_example"
+    assert "Authorization" not in headers
+
+
+def test_legacy_jwt_is_sent_in_both_headers():
+    token = "header.payload.signature"
+    headers = supabase_ingest._auth_headers(token)
+
+    assert headers["apikey"] == token
+    assert headers["Authorization"] == f"Bearer {token}"
+
+
 def test_collect_falls_back_to_snapshot_when_live_fails(monkeypatch):
     calls: list[bool] = []
 

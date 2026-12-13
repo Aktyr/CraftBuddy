@@ -30,6 +30,18 @@ class UpsertCounts:
     unchanged: int = 0
 
 
+def _auth_headers(key: str) -> dict[str, str]:
+    """Заголовки PostgREST для legacy-JWT и новых secret-ключей.
+
+    Новые ключи ``sb_secret_...`` передаются только в ``apikey``: они не JWT,
+    и Supabase не рекомендует отправлять их в ``Authorization``.
+    """
+    headers = {"apikey": key, "Accept": "application/json"}
+    if key.count(".") == 2:
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
+
+
 def _beer_key(source: str, name: str) -> tuple[str, str]:
     return source, name.strip()
 
@@ -79,11 +91,7 @@ class SupabaseReviewSink:
         self._owns_client = client is None
         self._client = client or httpx.Client(
             base_url=f"{url.rstrip('/')}/rest/v1/",
-            headers={
-                "apikey": service_role_key,
-                "Authorization": f"Bearer {service_role_key}",
-                "Accept": "application/json",
-            },
+            headers=_auth_headers(service_role_key),
             timeout=30,
         )
 
