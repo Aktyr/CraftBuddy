@@ -4,6 +4,7 @@ import { BeerType } from "../types";
 export interface BeerRecord {
   id: string;
   barcode: string;
+  barcodes?: string[];
   name: string;
   abv: number;
   type: BeerType;
@@ -15,6 +16,9 @@ function isValidBeerRecord(item: unknown): item is BeerRecord {
   return (
     typeof b.id === "string" &&
     typeof b.barcode === "string" &&
+    (b.barcodes === undefined ||
+      (Array.isArray(b.barcodes) &&
+        b.barcodes.every((value) => typeof value === "string"))) &&
     typeof b.name === "string" &&
     typeof b.abv === "number" &&
     typeof b.type === "string" &&
@@ -27,5 +31,7 @@ export const BEERS: BeerRecord[] = (beersData as unknown[]).filter(
 );
 
 export function findBeerByBarcode(barcode: string): BeerRecord | null {
-  return BEERS.find((b) => b.barcode === barcode) ?? null;
+  return BEERS.find(
+    (b) => b.barcode === barcode || b.barcodes?.includes(barcode),
+  ) ?? null;
 }

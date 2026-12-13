@@ -9,6 +9,10 @@ import { ComponentProps, useCallback, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { findBeerByBarcode } from "../lib/beers";
+import {
+  findSupabaseBeerByBarcode,
+  isSupabaseConfigured,
+} from "../lib/supabase";
 import { colors } from "../lib/theme";
 import { useAppStore } from "../store/useAppStore";
 import { Checkin } from "../types";
@@ -17,8 +21,14 @@ import { Checkin } from "../types";
 const BARCODE_SETTINGS: ComponentProps<
   typeof CameraView
 >["barcodeScannerSettings"] = {
-  barcodeTypes: ["ean13", "ean8", "code128", "qr", "datamatrix"],
+  barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e"],
 };
+
+function isSupportedBarcode(data: string): boolean {
+  if (!/^\d+$/.test(data)) return false;
+  const length = data.length;
+  return length === 8 || length === 12 || length === 13;
+}
 
 // Монтаж камеры в одном кадре с переходом на экран роняет сессию захвата на iOS
 const CAMERA_MOUNT_DELAY_MS = 250;
@@ -55,10 +65,39 @@ export default function ScannerScreen() {
       if (scannedRef.current || cancelledRef.current) return;
       scannedRef.current = true;
 
+      if (!isSupportedBarcode(result.data)) {
+        await Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Warning,
+        );
+        if (!cancelledRef.current) {
+          alert(
+            "Неподдерживаемый код. Подойдёт обычный штрихкод EAN-8/EAN-13 или UPC.",
+          );
+          scannedRef.current = false;
+        }
+        return;
+      }
+
       // Историю читаем в момент сканирования: обработчик обязан быть стабильным,
       // иначе смена пропа переконфигурирует сканер
       const checkins = useAppStore.getState().checkins;
-      const beer = findBeerByBarcode(result.data);
+      const localBeer = findBeerByBarcode(result.data);
+      let supabaseMatch: Awaited<
+        ReturnType<typeof findSupabaseBeerByBarcode>
+      > = null;
+
+      if (!localBeer && isSupabaseConfigured) {
+        try {
+          supabaseMatch = await findSupabaseBeerByBarcode(result.data);
+        } catch (error) {
+          console.warn("Не удалось проверить штрихкод в Supabase:", error);
+        }
+      }
+
+      const beerName = localBeer?.name ?? supabaseMatch?.beer.name;
+      const beerAbv = localBeer?.abv ?? supabaseMatch?.beer.abv;
+      const beerVolume = supabaseMatch?.volumeMl;
+      const beerType = localBeer?.type;
 
       // Берём последний чекин с этим штрихкодом, а не первый
       let existingCheckin: Checkin | undefined;
@@ -78,13 +117,14 @@ export default function ScannerScreen() {
         params.scannedType = existingCheckin.beerType;
         params.scannedVolume = String(existingCheckin.volumeMl);
         params.scannedTasteTags = JSON.stringify(existingCheckin.tasteTags);
-      } else if (beer) {
-        params.scannedName = beer.name;
-        params.scannedAbv = String(beer.abv);
-        params.scannedType = beer.type;
+      } else if (beerName) {
+        params.scannedName = beerName;
+        if (beerAbv != null) params.scannedAbv = String(beerAbv);
+        if (beerType) params.scannedType = beerType;
+        if (beerVolume != null) params.scannedVolume = String(beerVolume);
       }
 
-      if (beer || existingCheckin) {
+      if (beerName || existingCheckin) {
         await Haptics.notificationAsync(
           Haptics.NotificationFeedbackType.Success,
         );
@@ -140,7 +180,9 @@ export default function ScannerScreen() {
         />
       )}
       <View style={[styles.overlay, { bottom: insets.bottom + 32 }]}>
-        <Text style={styles.hint}>Наведите камеру на штрихкод бутылки</Text>
+        <Text style={styles.hint}>
+          Наведите камеру на полосатый штрихкод EAN-13/EAN-8 или UPC
+        </Text>
         <Pressable style={styles.cancelBtn} onPress={() => router.back()}>
           <Text style={styles.cancelBtnText}>Отмена</Text>
         </Pressable>
