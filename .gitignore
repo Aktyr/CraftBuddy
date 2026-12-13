@@ -107,6 +107,7 @@ out
 # Nuxt.js build / generate output
 .nuxt
 dist
+/supabase/seed.generated.sql
 
 # Gatsby files
 .cache/
