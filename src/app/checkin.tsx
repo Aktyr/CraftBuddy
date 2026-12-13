@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
+import BeerOffers from "../components/BeerOffers";
 import TasteChips from "../components/TasteChips";
 import { useActiveCheckins } from "../hooks/useActiveCheckins";
 import { calculateProjectedBac } from "../lib/bac";
@@ -318,6 +319,7 @@ export default function CheckinScreen() {
             onChange={setTasteTags}
             disabled={isRepeatMode}
           />
+          <BeerOffers barcode={params.scannedBarcode} />
           <Pressable
             style={[styles.button, !isValid && styles.buttonDisabled]}
             disabled={!isValid}

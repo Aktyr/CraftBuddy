@@ -21,6 +21,7 @@ import {
   fetchReviewGroups,
   fetchReviewStats,
   fetchReviews,
+  getReviewDataNotice,
 } from "../../lib/reviews";
 import { colors } from "../../lib/theme";
 
@@ -116,6 +117,7 @@ export default function ReviewsScreen() {
   const [hasMore, setHasMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [dataNotice, setDataNotice] = useState<string | null>(null);
 
   // Развёрнутые тексты отзывов и раскрытые группы по сортам
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -135,13 +137,13 @@ export default function ReviewsScreen() {
   }, [query]);
 
   const loadList = useCallback(
-    async (offset: number) => {
+    async (offset: number, forceRefresh = false) => {
       const data = await fetchReviews({
         source: source ?? undefined,
         q: debouncedQuery || undefined,
         limit: PAGE_SIZE,
         offset,
-      });
+      }, forceRefresh);
       setReviews((current) => (offset === 0 ? data : [...current, ...data]));
       setHasMore(data.length === PAGE_SIZE);
       setMoreError(null);
@@ -149,8 +151,10 @@ export default function ReviewsScreen() {
     [source, debouncedQuery],
   );
 
-  const loadGroups = useCallback(async () => {
-    setGroups(await fetchReviewGroups(debouncedQuery || undefined));
+  const loadGroups = useCallback(async (forceRefresh = false) => {
+    setGroups(
+      await fetchReviewGroups(debouncedQuery || undefined, forceRefresh),
+    );
   }, [debouncedQuery]);
 
   const load = useCallback(
@@ -163,12 +167,14 @@ export default function ReviewsScreen() {
 
       try {
         if (view === "beers") {
-          await loadGroups();
+          await loadGroups(mode === "refresh");
         } else {
-          await loadList(0);
+          await loadList(0, mode === "refresh");
         }
+        setDataNotice(getReviewDataNotice());
         setError(null);
       } catch (failure) {
+        setDataNotice(getReviewDataNotice());
         setError(
           failure instanceof Error
             ? failure.message
@@ -185,8 +191,9 @@ export default function ReviewsScreen() {
   const loadStats = useCallback(async () => {
     try {
       setStats(await fetchReviewStats());
+      setDataNotice(getReviewDataNotice());
     } catch {
-      // Сводка не критична: без неё лента всё равно работает
+      setDataNotice(getReviewDataNotice());
     }
   }, []);
 
@@ -456,6 +463,11 @@ export default function ReviewsScreen() {
             : ""}
         </Text>
       )}
+      {dataNotice && (
+        <Text style={styles.dataNotice} accessibilityRole="alert">
+          {dataNotice}
+        </Text>
+      )}
 
       {showSpinner ? (
         <View style={styles.centered}>
@@ -618,6 +630,17 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     paddingHorizontal: 24,
     paddingTop: 12,
+  },
+  dataNotice: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.primaryDark,
+    backgroundColor: colors.primarySoft,
+    marginHorizontal: 24,
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
   },
   list: { paddingHorizontal: 24, paddingTop: 12 },
   note: {

@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import reviewData from "../data/reviews.json";
 import {
   ApiBeerReviews,
@@ -7,6 +8,10 @@ import {
   fetchReviewStats as fetchRemoteStats,
   fetchReviews as fetchRemoteReviews,
 } from "./api";
+import {
+  fetchSupabaseReviews,
+  isSupabaseConfigured,
+} from "./supabase";
 import { SERVER_ENABLED } from "./server";
 
 export type { ApiBeerReviews, ApiReview, ApiReviewStats };
@@ -21,6 +26,18 @@ export type { ApiBeerReviews, ApiReview, ApiReviewStats };
 const LOCAL_REVIEWS: ApiReview[] = (reviewData as unknown[]).filter(
   isReview,
 );
+
+const REVIEW_CACHE_KEY = "craftbuddy-supabase-reviews-v1";
+const REVIEW_CACHE_TTL_MS = 5 * 60 * 1000;
+
+interface StoredReviewSnapshot {
+  fetchedAt: number;
+  reviews: ApiReview[];
+}
+
+let memorySnapshot: StoredReviewSnapshot | null = null;
+let snapshotRequest: Promise<ApiReview[]> | null = null;
+let reviewDataNotice: string | null = null;
 
 function isReview(item: unknown): item is ApiReview {
   const value = item as Record<string, unknown>;
@@ -61,17 +78,20 @@ function matches(review: ApiReview, query: string): boolean {
   );
 }
 
-function queryReviews(options: {
+function queryReviews(
+  reviews: ApiReview[],
+  options: {
   source?: string;
   beerId?: string;
   q?: string;
   limit?: number;
   offset?: number;
-}): ApiReview[] {
+  },
+): ApiReview[] {
   const offset = options.offset ?? 0;
   const limit = options.limit ?? 50;
 
-  return LOCAL_REVIEWS.filter(
+  return reviews.filter(
     (review) =>
       (!options.source || review.source === options.source) &&
       (!options.beerId || review.beerId === options.beerId) &&
@@ -81,40 +101,109 @@ function queryReviews(options: {
     .slice(offset, offset + limit);
 }
 
-/**
- * Лента отзывов. При заданном `EXPO_PUBLIC_API_URL` берёт данные с сервера,
- * иначе — из закоммиченного снапшота.
- */
-export function fetchReviews(
-  options: {
-    source?: string;
-    beerId?: string;
-    q?: string;
-    limit?: number;
-    offset?: number;
-  } = {},
-): Promise<ApiReview[]> {
-  if (SERVER_ENABLED) return fetchRemoteReviews(options);
-  return Promise.resolve(queryReviews(options));
+async function loadStoredSnapshot(): Promise<StoredReviewSnapshot | null> {
+  try {
+    const raw = await AsyncStorage.getItem(REVIEW_CACHE_KEY);
+    if (!raw) return null;
+
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      !("fetchedAt" in parsed) ||
+      typeof parsed.fetchedAt !== "number" ||
+      !("reviews" in parsed) ||
+      !Array.isArray(parsed.reviews) ||
+      !parsed.reviews.every(isReview)
+    ) {
+      throw new Error("Сохранённый кэш отзывов имеет неверный формат.");
+    }
+
+    return {
+      fetchedAt: parsed.fetchedAt,
+      reviews: parsed.reviews,
+    };
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      console.warn("Не удалось прочитать кэш отзывов:", error);
+    } else if (error instanceof Error) {
+      console.warn("Не удалось прочитать кэш отзывов:", error);
+    }
+    return null;
+  }
 }
 
-/** Сколько отзывов всего и по источникам. */
-export function fetchReviewStats(): Promise<ApiReviewStats> {
-  if (SERVER_ENABLED) return fetchRemoteStats();
+async function saveSnapshot(snapshot: StoredReviewSnapshot): Promise<void> {
+  try {
+    await AsyncStorage.setItem(REVIEW_CACHE_KEY, JSON.stringify(snapshot));
+  } catch (error) {
+    reviewDataNotice =
+      "Отзывы загружены, но не удалось сохранить офлайн-кэш на устройстве.";
+    console.warn("Не удалось сохранить кэш отзывов:", error);
+  }
+}
 
-  const bySource: Record<string, number> = {};
-  for (const review of LOCAL_REVIEWS) {
-    bySource[review.source] = (bySource[review.source] ?? 0) + 1;
+async function getSupabaseSnapshot(forceRefresh = false): Promise<ApiReview[]> {
+  if (!forceRefresh && memorySnapshot) {
+    const fresh =
+      Date.now() - memorySnapshot.fetchedAt < REVIEW_CACHE_TTL_MS;
+    if (fresh) return memorySnapshot.reviews;
   }
 
-  return Promise.resolve({ total: LOCAL_REVIEWS.length, bySource });
+  if (snapshotRequest) return snapshotRequest;
+
+  snapshotRequest = (async () => {
+    const stored = memorySnapshot ?? (await loadStoredSnapshot());
+    if (
+      !forceRefresh &&
+      stored &&
+      Date.now() - stored.fetchedAt < REVIEW_CACHE_TTL_MS
+    ) {
+      memorySnapshot = stored;
+      reviewDataNotice = null;
+      return stored.reviews;
+    }
+
+    try {
+      const snapshot = {
+        fetchedAt: Date.now(),
+        reviews: await fetchSupabaseReviews(),
+      };
+      memorySnapshot = snapshot;
+      reviewDataNotice = null;
+      await saveSnapshot(snapshot);
+      return snapshot.reviews;
+    } catch (error) {
+      const detail =
+        error instanceof Error ? error.message : "неизвестная ошибка";
+      reviewDataNotice = stored
+        ? "Supabase недоступен. Показан сохранённый кэш отзывов."
+        : "Supabase недоступен. Показан встроенный снимок отзывов.";
+      console.warn(`Не удалось обновить отзывы из Supabase: ${detail}`, error);
+      memorySnapshot = stored ?? {
+        fetchedAt: 0,
+        reviews: LOCAL_REVIEWS,
+      };
+      return memorySnapshot.reviews;
+    }
+  })().finally(() => {
+    snapshotRequest = null;
+  });
+
+  return snapshotRequest;
 }
 
-/** Отзывы, сгруппированные по сорту из каталога. */
-export function fetchReviewGroups(q?: string): Promise<ApiBeerReviews[]> {
-  if (SERVER_ENABLED) return fetchRemoteGroups(q);
+export function getReviewDataNotice(): string | null {
+  return reviewDataNotice;
+}
 
-  const needle = q ? fold(q) : "";
+async function getAllReviews(forceRefresh = false): Promise<ApiReview[]> {
+  if (isSupabaseConfigured) return getSupabaseSnapshot(forceRefresh);
+  return LOCAL_REVIEWS;
+}
+
+function groupReviews(reviews: ApiReview[], query?: string): ApiBeerReviews[] {
+  const needle = query ? fold(query) : "";
   const groups = new Map<
     string,
     {
@@ -127,7 +216,7 @@ export function fetchReviewGroups(q?: string): Promise<ApiBeerReviews[]> {
     }
   >();
 
-  for (const review of LOCAL_REVIEWS) {
+  for (const review of reviews) {
     if (!review.beerId || !review.beerName) continue;
     if (needle && !fold(review.beerName).includes(needle)) continue;
 
@@ -156,26 +245,70 @@ export function fetchReviewGroups(q?: string): Promise<ApiBeerReviews[]> {
     groups.set(review.beerId, group);
   }
 
-  return Promise.resolve(
-    [...groups.values()]
-      .sort((a, b) => {
-        if (a.lastPublishedAt === null && b.lastPublishedAt === null) {
-          return a.beerName.localeCompare(b.beerName, "ru");
-        }
-        if (a.lastPublishedAt === null) return 1;
-        if (b.lastPublishedAt === null) return -1;
-        return (
-          b.lastPublishedAt - a.lastPublishedAt ||
-          a.beerName.localeCompare(b.beerName, "ru")
-        );
-      })
-      .map((group) => ({
-        beerId: group.beerId,
-        beerName: group.beerName,
-        reviewCount: group.count,
-        avgRating:
-          group.ratedCount > 0 ? group.ratingSum / group.ratedCount : null,
-        lastPublishedAt: group.lastPublishedAt,
-      })),
+  return [...groups.values()]
+    .sort((a, b) => {
+      if (a.lastPublishedAt === null && b.lastPublishedAt === null) {
+        return a.beerName.localeCompare(b.beerName, "ru");
+      }
+      if (a.lastPublishedAt === null) return 1;
+      if (b.lastPublishedAt === null) return -1;
+      return (
+        b.lastPublishedAt - a.lastPublishedAt ||
+        a.beerName.localeCompare(b.beerName, "ru")
+      );
+    })
+    .map((group) => ({
+      beerId: group.beerId,
+      beerName: group.beerName,
+      reviewCount: group.count,
+      avgRating:
+        group.ratedCount > 0 ? group.ratingSum / group.ratedCount : null,
+      lastPublishedAt: group.lastPublishedAt,
+    }));
+}
+
+/**
+ * Лента отзывов. При заданном `EXPO_PUBLIC_API_URL` берёт данные с сервера,
+ * иначе — из закоммиченного снапшота.
+ */
+export function fetchReviews(
+  options: {
+    source?: string;
+    beerId?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
+  forceRefresh = false,
+): Promise<ApiReview[]> {
+  if (!isSupabaseConfigured && SERVER_ENABLED) {
+    return fetchRemoteReviews(options);
+  }
+  return getAllReviews(forceRefresh).then((reviews) =>
+    queryReviews(reviews, options),
   );
+}
+
+/** Сколько отзывов всего и по источникам. */
+export async function fetchReviewStats(
+  forceRefresh = false,
+): Promise<ApiReviewStats> {
+  if (!isSupabaseConfigured && SERVER_ENABLED) return fetchRemoteStats();
+
+  const reviews = await getAllReviews(forceRefresh);
+  const bySource: Record<string, number> = {};
+  for (const review of reviews) {
+    bySource[review.source] = (bySource[review.source] ?? 0) + 1;
+  }
+
+  return { total: reviews.length, bySource };
+}
+
+/** Отзывы, сгруппированные по сорту из каталога. */
+export async function fetchReviewGroups(
+  q?: string,
+  forceRefresh = false,
+): Promise<ApiBeerReviews[]> {
+  if (!isSupabaseConfigured && SERVER_ENABLED) return fetchRemoteGroups(q);
+  return groupReviews(await getAllReviews(forceRefresh), q);
 }
