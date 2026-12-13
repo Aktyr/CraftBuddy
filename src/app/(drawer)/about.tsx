@@ -68,6 +68,9 @@ export default function AboutScreen() {
         </Text>
         <Text style={styles.bullet}>• сканирование штрихкодов;</Text>
         <Text style={styles.bullet}>
+          • цены и магазины для отсканированного пива;
+        </Text>
+        <Text style={styles.bullet}>
           • работа без интернета — данные хранятся на устройстве.
         </Text>
 
@@ -148,8 +151,10 @@ export default function AboutScreen() {
           Профиль, история и достижения хранятся на устройстве. VK ID
           используется для входа и однократной проверки возраста 18+: имя и
           аватар из VK остаются в локальном профиле, дата рождения не
-          сохраняется. Приложение не продаёт алкоголь и не содержит рекламы.
-          Подробности — в политике конфиденциальности.
+          сохраняется. Каталог пива, отзывы и цены приложение читает из
+          Supabase; туда уходят только запросы на чтение публичных данных, без
+          профиля и чекинов. Приложение не продаёт алкоголь и не содержит
+          рекламы. Подробности — в политике конфиденциальности.
         </Text>
         <Pressable
           accessibilityRole="link"
@@ -161,7 +166,8 @@ export default function AboutScreen() {
         <Text style={styles.sectionTitle}>Источники отзывов</Text>
         <Text style={styles.body}>
           Лента отзывов собрана парсером из открытых страниц Winestyle.ru и
-          Pivo.by и сохранена в приложении на момент сборки. Полные тексты и
+          Pivo.by и хранится в облачной базе Supabase. Приложение показывает её
+          из Supabase, а без интернета — из встроенного снимка. Полные тексты и
           первоисточники доступны по ссылкам:
         </Text>
         <Pressable
@@ -177,7 +183,8 @@ export default function AboutScreen() {
         <Text style={styles.sectionTitle}>Технологии</Text>
         <Text style={styles.body}>
           React Native, Expo SDK 58, Expo Router, Zustand, Reanimated,
-          react-native-svg, expo-camera, expo-haptics, AsyncStorage, VK ID OAuth.
+          react-native-svg, expo-camera, expo-haptics, AsyncStorage, VK ID OAuth,
+          Supabase (Postgres, PostgREST).
         </Text>
 
         <Text style={styles.sectionTitle}>Лицензия и поддержка</Text>
