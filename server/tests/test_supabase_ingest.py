@@ -157,6 +157,18 @@ def test_http_error_includes_status_and_body():
     assert "Invalid API key" in str(error.value)
 
 
+def test_host_is_extracted_from_project_url():
+    assert (
+        supabase_ingest._supabase_host(' https://abc.supabase.co/\n')
+        == "abc.supabase.co"
+    )
+
+
+def test_url_is_rejected_without_https_scheme():
+    with pytest.raises(ValueError, match="SUPABASE_URL"):
+        supabase_ingest._supabase_host("abc.supabase.co")
+
+
 def test_legacy_jwt_is_sent_in_both_headers():
     token = "header.payload.signature"
     headers = supabase_ingest._auth_headers(token)

@@ -12,6 +12,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -40,6 +41,22 @@ def _auth_headers(key: str) -> dict[str, str]:
     if key.count(".") == 2:
         headers["Authorization"] = f"Bearer {key}"
     return headers
+
+
+def _supabase_host(url: str) -> str:
+    """Возвращает хост проекта и отсекает типичные ошибки копирования.
+
+    Значение секрета часто приходит с лишними кавычками, пробелом или без
+    схемы. В таком случае httpx падает на резолве имени, поэтому лучше сказать
+    об этом прямо, чем показывать «Name or service not known».
+    """
+    parts = urlsplit(url.strip().strip('"').strip("'"))
+    if parts.scheme != "https" or not parts.hostname:
+        raise ValueError(
+            "SUPABASE_URL должен быть вида https://<project-ref>.supabase.co "
+            f"(получено {len(url.strip())} символов без корректного хоста)."
+        )
+    return parts.hostname
 
 
 def _raise_for_status(response: httpx.Response, table: str) -> None:
@@ -98,6 +115,7 @@ class SupabaseReviewSink:
         if not service_role_key.strip():
             raise ValueError("SUPABASE_SERVICE_ROLE_KEY не задан.")
 
+        self.host = _supabase_host(url)
         self._owns_client = client is None
         self._client = client or httpx.Client(
             # Ключи и URL из секретов GitHub часто приходят с переводом строки:
@@ -319,6 +337,9 @@ def main(argv: list[str] | None = None) -> int:
 
     source_failures = 0
     with sink:
+        # Хост печатаем до запросов: если имя не резолвится, сразу видно, куда
+        # приложение пыталось пойти. Секретный ключ в лог не попадает.
+        print(f"Supabase: {sink.host}")
         for source in sources:
             try:
                 result = sink.upsert(_collect(source, live=args.live))
