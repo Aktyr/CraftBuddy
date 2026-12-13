@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import httpx
+import pytest
 
 from app.parsers import supabase_ingest
 from app.parsers.base import ParsedReview
@@ -127,6 +128,33 @@ def test_secret_key_is_sent_only_in_apikey_header():
 
     assert headers["apikey"] == "sb_secret_example"
     assert "Authorization" not in headers
+
+
+def test_sink_trims_url_and_key_copied_from_secret_store():
+    sink = SupabaseReviewSink(" https://example.supabase.co/\n", "test-service-key\n")
+
+    assert str(sink._client.base_url) == "https://example.supabase.co/rest/v1/"
+    assert sink._client.headers["apikey"] == "test-service-key"
+    sink.close()
+
+
+def test_http_error_includes_status_and_body():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, json={"message": "Invalid API key"})
+
+    client = httpx.Client(
+        base_url="https://example.supabase.co/rest/v1/",
+        transport=httpx.MockTransport(handler),
+    )
+    with SupabaseReviewSink(
+        "https://example.supabase.co", "test-service-key", client=client
+    ) as sink:
+        with pytest.raises(RuntimeError) as error:
+            sink.ping()
+    client.close()
+
+    assert "HTTP 401" in str(error.value)
+    assert "Invalid API key" in str(error.value)
 
 
 def test_legacy_jwt_is_sent_in_both_headers():

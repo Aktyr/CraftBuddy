@@ -42,6 +42,16 @@ def _auth_headers(key: str) -> dict[str, str]:
     return headers
 
 
+def _raise_for_status(response: httpx.Response, table: str) -> None:
+    """Поднимает ошибку с телом ответа: лог Actions должен объяснять причину."""
+    if response.is_success:
+        return
+    body = " ".join(response.text.split())[:300]
+    raise RuntimeError(
+        f"Supabase {table}: HTTP {response.status_code} — {body or 'пустой ответ'}"
+    )
+
+
 def _beer_key(source: str, name: str) -> tuple[str, str]:
     return source, name.strip()
 
@@ -90,8 +100,10 @@ class SupabaseReviewSink:
 
         self._owns_client = client is None
         self._client = client or httpx.Client(
-            base_url=f"{url.rstrip('/')}/rest/v1/",
-            headers=_auth_headers(service_role_key),
+            # Ключи и URL из секретов GitHub часто приходят с переводом строки:
+            # такой заголовок httpx отвергает ещё до запроса.
+            base_url=f"{url.strip().rstrip('/')}/rest/v1/",
+            headers=_auth_headers(service_role_key.strip()),
             timeout=30,
         )
 
@@ -109,7 +121,7 @@ class SupabaseReviewSink:
         self, table: str, *, params: dict[str, str] | None = None
     ) -> list[dict[str, Any]]:
         response = self._client.get(table, params=params)
-        response.raise_for_status()
+        _raise_for_status(response, table)
         rows = response.json()
         if not isinstance(rows, list) or not all(
             isinstance(row, dict) for row in rows
@@ -126,7 +138,7 @@ class SupabaseReviewSink:
                 json=batch,
                 headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
             )
-            response.raise_for_status()
+            _raise_for_status(response, table)
 
     def ping(self) -> None:
         """Проверяет доступ к базе и создаёт активность для Free-плана."""
