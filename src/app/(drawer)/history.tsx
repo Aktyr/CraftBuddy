@@ -1,5 +1,5 @@
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "expo-router";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   FlatList,
   Pressable,
@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
 import FilterModal from "../../components/FilterModal";
 import { useActiveCheckins } from "../../hooks/useActiveCheckins";
+import { useNow } from "../../hooks/useNow";
 import { calculateProjectedBac } from "../../lib/bac";
 import { getBeerAccent } from "../../lib/beerColor";
 import { getCheckinBlockReason } from "../../lib/companion";
@@ -62,20 +63,7 @@ export default function HistoryScreen() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef<React.ElementRef<typeof TextInput>>(null);
-  const [now, setNow] = useState(Date.now());
-
-  useFocusEffect(
-    useCallback(() => {
-      const t = setInterval(() => setNow(Date.now()), 30_000);
-      return () => clearInterval(t);
-    }, []),
-  );
-
-  // После нового чекина снимок `now` устарел: без пересчёта свежая доза
-  // считалась бы «из будущего» и BAC не поднимался бы сразу.
-  useEffect(() => {
-    setNow(Date.now());
-  }, [activeCheckins]);
+  const now = useNow(30_000, activeCheckins);
 
   const stats = useMemo(() => computeStats(checkins), [checkins]);
 

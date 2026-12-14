@@ -1,7 +1,7 @@
 import Slider from "@react-native-community/slider";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
@@ -30,13 +30,16 @@ export default function SettingsScreen() {
   } | null>(null);
   const version = Constants.expoConfig?.version ?? "1.0.0";
 
-  // Синхронизация локальных состояний с профилем при его изменении извне
-  useEffect(() => {
+  // Значения формы меняются прямо в рендере по смене объекта профиля:
+  // эффект с setState вызвал бы лишний каскадный рендер.
+  const [syncedProfile, setSyncedProfile] = useState(profile);
+  if (profile !== syncedProfile) {
+    setSyncedProfile(profile);
     if (profile) {
       setWeight(profile.weightKg);
       setGender(profile.gender);
     }
-  }, [profile]);
+  }
 
   const save = async () => {
     if (!profile) return;

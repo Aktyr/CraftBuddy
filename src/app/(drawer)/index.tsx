@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { DrawerActions } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
-import { Link, useFocusEffect, useNavigation } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigation } from "expo-router";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
@@ -11,6 +11,7 @@ import Companion from "../../components/Companion";
 import InfoModal from "../../components/InfoModal";
 import QrIcon from "../../components/icons/QrIcon";
 import { useActiveCheckins } from "../../hooks/useActiveCheckins";
+import { useNow } from "../../hooks/useNow";
 import { useLiquidLayers } from "../../hooks/useLiquidLayers";
 import { calculatePeakBac, calculateProjectedBac } from "../../lib/bac";
 import {
@@ -57,7 +58,7 @@ export default function Home() {
   const drinkWater = useAppStore((s) => s.drinkWater);
   const resetBac = useAppStore((s) => s.resetBac);
   const activeCheckins = useActiveCheckins();
-  const [now, setNow] = useState(Date.now());
+  const now = useNow(5_000, activeCheckins);
   const liquidLayers = useLiquidLayers(now);
   const [justLeveledUp, setJustLeveledUp] = useState(false);
   const [pouring, setPouring] = useState(false);
@@ -67,20 +68,6 @@ export default function Home() {
     icon: "water" | "refresh" | "information-circle";
   } | null>(null);
   const prevLevelRef = useRef(Math.floor(xp / LEVEL_XP));
-
-  useFocusEffect(
-    useCallback(() => {
-      const t = setInterval(() => setNow(Date.now()), 5_000);
-      return () => clearInterval(t);
-    }, []),
-  );
-
-  // Новый чекин приходит позже снимка `now`, и доза считалась бы «из будущего».
-  // Пересчитываем время сразу, чтобы BAC и уровень в бокале поднимались без
-  // пятисекундной задержки.
-  useEffect(() => {
-    setNow(Date.now());
-  }, [activeCheckins]);
 
   useEffect(() => {
     const currentLevel = Math.floor(xp / LEVEL_XP);

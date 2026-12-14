@@ -462,8 +462,10 @@ export default function CompanionCat({
 
   useEffect(() => {
     if (!animated || !isFocused || reducedMotion) {
-      setBlink(false);
-      return;
+      // Моргание гасим на ближайшем тике: синхронный setState внутри
+      // эффекта запускает каскадный рендер.
+      const timer = setTimeout(() => setBlink(false), 0);
+      return () => clearTimeout(timer);
     }
 
     let openTimer: ReturnType<typeof setTimeout>;

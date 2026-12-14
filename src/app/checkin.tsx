@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -17,6 +17,7 @@ import AppHeader from "../components/AppHeader";
 import BeerOffers from "../components/BeerOffers";
 import TasteChips from "../components/TasteChips";
 import { useActiveCheckins } from "../hooks/useActiveCheckins";
+import { useNow } from "../hooks/useNow";
 import { calculateProjectedBac } from "../lib/bac";
 import { getBeerAccent } from "../lib/beerColor";
 import { getCheckinBlockReason } from "../lib/companion";
@@ -40,6 +41,7 @@ export default function CheckinScreen() {
   const updateCheckin = useAppStore((s) => s.updateCheckin);
   const checkins = useAppStore((s) => s.checkins);
   const activeCheckins = useActiveCheckins();
+  const now = useNow(30_000, activeCheckins);
   const [name, setName] = useState("");
   const [volume, setVolume] = useState("500");
   const [abv, setAbv] = useState("5");
@@ -65,7 +67,20 @@ export default function CheckinScreen() {
 
   const isRepeatMode = !!params.scannedName && !editingCheckin;
 
-  useEffect(() => {
+  // Ключ сценария меняется при новом скане, входе в редактирование или
+  // появлении чек-ина из хранилища. По его смене форма заполняется прямо в
+  // рендере: эффект с setState вызвал бы лишний каскадный рендер.
+  // Начальное значение — null, чтобы первый рендер тоже заполнил форму:
+  // хранилище гидрируется синхронно и `editingCheckin` уже доступен.
+  const formKey = [
+    params._scanKey ?? "",
+    params.editId ?? "",
+    editingCheckin ? "ready" : "pending",
+  ].join("|");
+  const [appliedFormKey, setAppliedFormKey] = useState<string | null>(null);
+
+  if (appliedFormKey !== formKey) {
+    setAppliedFormKey(formKey);
     if (editingCheckin) {
       setName(editingCheckin.beerName);
       setAbv(String(editingCheckin.abv));
@@ -92,10 +107,9 @@ export default function CheckinScreen() {
         : 0;
       setRating(scannedRating);
     }
-  }, [params._scanKey, params.editId, editingCheckin]);
+  }
 
   if (profile && !editingCheckin) {
-    const now = Date.now();
     const bac = calculateProjectedBac(activeCheckins, profile, now);
     const blockReason = getCheckinBlockReason(
       bac,
