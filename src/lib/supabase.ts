@@ -102,31 +102,67 @@ export async function findSupabaseBeerByBarcode(barcode: string): Promise<{
   return { beer: beer as SupabaseBeer, volumeMl: data.volume_ml };
 }
 
-export async function fetchSupabaseReviews(): Promise<ApiReview[]> {
-  if (!supabase) return [];
+/** Размер страницы отзывов: небольшая пачка надёжнее большого ответа. */
+const REVIEW_PAGE_SIZE = 100;
 
-  const pageSize = 500;
+/**
+ * Предел ожидания одной страницы отзывов. Без него подвисший ответ держит
+ * экран в состоянии «Загружаем отзывы…» вечно: ошибка не приходит и запасной
+ * снимок из `reviews.ts` не включается.
+ */
+const REVIEW_REQUEST_TIMEOUT_MS = 10_000;
+
+/**
+ * Собирает все страницы отзывов, пока очередная страница приходит полной.
+ * Вынесено отдельно от сети, чтобы пагинацию можно было проверить тестом.
+ */
+export async function fetchAllReviewPages(
+  fetchPage: (offset: number, limit: number) => Promise<SupabaseReviewRow[]>,
+): Promise<ApiReview[]> {
   const reviews: ApiReview[] = [];
 
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase
-      .from("reviews")
-      .select(
-        "id,beer_id,source,author,rating,text,published_at,source_url,beers(name)",
-      )
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .order("id", { ascending: true })
-      .range(offset, offset + pageSize - 1);
-
-    if (error) throw error;
-
-    const rows = (data ?? []) as SupabaseReviewRow[];
+  for (let offset = 0; ; offset += REVIEW_PAGE_SIZE) {
+    const rows = await fetchPage(offset, REVIEW_PAGE_SIZE);
     reviews.push(...rows.map(mapSupabaseReview));
 
-    if (rows.length < pageSize) break;
+    if (rows.length < REVIEW_PAGE_SIZE) break;
   }
 
   return reviews;
+}
+
+export async function fetchSupabaseReviews(): Promise<ApiReview[]> {
+  if (!supabase) return [];
+
+  return fetchAllReviewPages(async (offset, limit) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REVIEW_REQUEST_TIMEOUT_MS);
+
+    try {
+      const { data, error } = await supabase
+        .from("reviews")
+        .select(
+          "id,beer_id,source,author,rating,text,published_at,source_url,beers(name)",
+        )
+        .order("published_at", { ascending: false, nullsFirst: false })
+        .order("id", { ascending: true })
+        .range(offset, offset + limit - 1)
+        .abortSignal(controller.signal);
+
+      if (error) throw error;
+
+      return (data ?? []) as SupabaseReviewRow[];
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new Error(
+          `Supabase не ответил за ${REVIEW_REQUEST_TIMEOUT_MS / 1000} с.`,
+        );
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  });
 }
 
 export async function fetchSupabaseOffers(

@@ -1,4 +1,19 @@
-import { mapSupabaseReview } from "../supabase";
+import { fetchAllReviewPages, mapSupabaseReview } from "../supabase";
+import type { SupabaseReviewRow } from "../supabase";
+
+function makeRow(index: number): SupabaseReviewRow {
+  return {
+    id: `review-${index}`,
+    beer_id: "beer-1",
+    source: "winestyle.ru",
+    author: "Автор",
+    rating: 5,
+    text: "Отзыв",
+    published_at: "2026-12-11T00:00:00.000Z",
+    source_url: "https://example.test/review",
+    beers: { name: "Пиво" },
+  };
+}
 
 describe("Supabase review mapping", () => {
   it("maps a joined beer and timestamp to the client review shape", () => {
@@ -44,5 +59,45 @@ describe("Supabase review mapping", () => {
     expect(() =>
       mapSupabaseReview({ ...row, published_at: "not-a-date" }),
     ).toThrow("Некорректная дата отзыва review-2");
+  });
+});
+
+describe("Supabase review pagination", () => {
+  it("останавливается на неполной странице и склеивает все отзывы", async () => {
+    const all = Array.from({ length: 150 }, (_, i) => makeRow(i));
+    const calls: [number, number][] = [];
+
+    const reviews = await fetchAllReviewPages(async (offset, limit) => {
+      calls.push([offset, limit]);
+      return all.slice(offset, offset + limit);
+    });
+
+    expect(calls).toEqual([
+      [0, 100],
+      [100, 100],
+    ]);
+    expect(reviews).toHaveLength(150);
+    expect(reviews[149].id).toBe("review-149");
+  });
+
+  it("читает ещё одну страницу, если предыдущая пришла полной", async () => {
+    const full = Array.from({ length: 100 }, (_, i) => makeRow(i));
+    const calls: number[] = [];
+
+    const reviews = await fetchAllReviewPages(async (offset, limit) => {
+      calls.push(offset);
+      return offset === 0 ? full.slice(0, limit) : [];
+    });
+
+    expect(calls).toEqual([0, 100]);
+    expect(reviews).toHaveLength(100);
+  });
+
+  it("пробрасывает ошибку страницы, чтобы вызывающий код взял кэш", async () => {
+    await expect(
+      fetchAllReviewPages(async () => {
+        throw new Error("Supabase не ответил за 10 с.");
+      }),
+    ).rejects.toThrow("Supabase не ответил за 10 с.");
   });
 });
