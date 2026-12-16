@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
+import BreweryBadge from "../../components/BreweryBadge";
 import FilterModal from "../../components/FilterModal";
 import { useActiveCheckins } from "../../hooks/useActiveCheckins";
 import { useNow } from "../../hooks/useNow";
@@ -18,6 +19,12 @@ import { getBeerAccent } from "../../lib/beerColor";
 import { getCheckinBlockReason } from "../../lib/companion";
 import { TYPE_LABELS } from "../../lib/constants";
 import { formatHumanDate } from "../../lib/dates";
+import {
+  EMPTY_HISTORY_FILTERS,
+  filterCheckins,
+  hasActiveHistoryFilters,
+  HistoryFilters,
+} from "../../lib/historyFilters";
 import { computeStats } from "../../lib/stats";
 import { colors } from "../../lib/theme";
 import { useAppStore } from "../../store/useAppStore";
@@ -25,6 +32,7 @@ import { BeerType, Checkin } from "../../types";
 
 interface RepeatRouteParams {
   scannedName: string;
+  scannedBrewery?: string;
   scannedType: BeerType;
   scannedBarcode?: string;
   scannedAbv: string;
@@ -38,6 +46,7 @@ interface RepeatRouteParams {
 interface GroupedCheckin {
   id: string;
   beerName: string;
+  brewery?: string;
   beerType: BeerType;
   totalCount: number;
   totalVolumeMl: number;
@@ -60,15 +69,17 @@ export default function HistoryScreen() {
   const setHistorySort = useAppStore((s) => s.setHistorySort);
   const setHistoryGrouped = useAppStore((s) => s.setHistoryGrouped);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [filters, setFilters] = useState<HistoryFilters>(EMPTY_HISTORY_FILTERS);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef<React.ElementRef<typeof TextInput>>(null);
   const now = useNow(30_000, activeCheckins);
 
   const stats = useMemo(() => computeStats(checkins), [checkins]);
+  const filtersActive = hasActiveHistoryFilters(filters);
 
   const sorted = useMemo(() => {
-    const arr = [...checkins];
+    const arr = filterCheckins(checkins, filters, now);
     switch (historySort) {
       case "fresh":
         arr.sort((a, b) => b.timestamp - a.timestamp);
@@ -86,7 +97,7 @@ export default function HistoryScreen() {
     if (!historyGrouped) return arr;
     const groupedMap = new Map<string, GroupedCheckin>();
     for (const c of arr) {
-      const key = c.beerName.toLowerCase();
+      const key = `${c.beerName.toLowerCase()}|${(c.brewery ?? "").toLowerCase()}`;
       const existing = groupedMap.get(key);
       if (existing) {
         existing.totalCount++;
@@ -100,6 +111,7 @@ export default function HistoryScreen() {
         if (c.timestamp > existing.lastTimestamp) {
           existing.lastTimestamp = c.timestamp;
           existing.beerType = c.beerType;
+          existing.brewery = c.brewery;
           existing.lastCheckin = c;
           if (c.scannedBarcode) existing.scannedBarcode = c.scannedBarcode;
         }
@@ -107,6 +119,7 @@ export default function HistoryScreen() {
         groupedMap.set(key, {
           id: key,
           beerName: c.beerName,
+          brewery: c.brewery,
           beerType: c.beerType,
           totalCount: 1,
           totalVolumeMl: c.volumeMl,
@@ -134,11 +147,15 @@ export default function HistoryScreen() {
         break;
     }
     return groups;
-  }, [checkins, historySort, historyGrouped]);
+  }, [checkins, filters, now, historySort, historyGrouped]);
   const filtered = useMemo(() => {
     if (!searchQuery.trim()) return sorted;
     const q = searchQuery.toLowerCase();
-    return sorted.filter((item) => item.beerName.toLowerCase().includes(q));
+    return sorted.filter(
+      (item) =>
+        item.beerName.toLowerCase().includes(q) ||
+        (item.brewery ?? "").toLowerCase().includes(q),
+    );
   }, [sorted, searchQuery]);
 
   const bac = useMemo(
@@ -169,6 +186,7 @@ export default function HistoryScreen() {
         : (c as Checkin);
       const params: Record<string, string | undefined> = {
         scannedName: source.beerName,
+        scannedBrewery: source.brewery,
         scannedType: source.beerType,
         scannedBarcode: source.scannedBarcode,
         scannedAbv: String(source.abv),
@@ -214,6 +232,7 @@ export default function HistoryScreen() {
               {isVerified && <Text style={styles.verifiedIcon}>✓</Text>}
               <View style={{ flex: 1 }}>
                 <Text style={styles.beerName}>{item.beerName}</Text>
+                <BreweryBadge brewery={item.brewery} />
                 <Text style={styles.details}>
                   {isGrouped
                     ? `${(item as GroupedCheckin).totalCount}× · ${(item as GroupedCheckin).totalVolumeMl} мл · ср. ${(item as GroupedCheckin).avgRating.toFixed(1)} ★ · ${(item as GroupedCheckin).avgAbv.toFixed(1)}%`
@@ -297,9 +316,9 @@ export default function HistoryScreen() {
           },
           {
             key: "filter",
-            icon: "funnel",
+            icon: filtersActive ? "funnel" : "funnel-outline",
             onPress: () => setFilterOpen(true),
-            label: "Фильтры",
+            label: filtersActive ? "Фильтры (активны)" : "Фильтры",
           },
         ]}
       />
@@ -322,7 +341,7 @@ export default function HistoryScreen() {
               style={styles.searchInput}
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Поиск по названию..."
+              placeholder="Поиск по названию или пивоварне..."
               placeholderTextColor={colors.textLight}
               returnKeyType="search"
               clearButtonMode="while-editing"
@@ -341,7 +360,11 @@ export default function HistoryScreen() {
           <View style={styles.empty}>
             <Text style={styles.emptyEmoji}>🔍</Text>
             <Text style={styles.emptyText}>
-              Ничего не найдено по запросу «{searchQuery}»
+              {searchQuery.trim()
+                ? `Ничего не найдено по запросу «${searchQuery}»`
+                : filtersActive
+                  ? "Ничего не найдено по выбранным фильтрам"
+                  : "Ничего не найдено"}
             </Text>
           </View>
         ) : (
@@ -369,6 +392,8 @@ export default function HistoryScreen() {
         onSortChange={setHistorySort}
         grouped={historyGrouped}
         onGroupedChange={setHistoryGrouped}
+        filters={filters}
+        onFiltersChange={setFilters}
       />
     </View>
   );
