@@ -3,7 +3,8 @@
 
 Скрипт сам готовит окружение: создаёт ``server/.venv`` и ставит зависимости
 Python при первом запуске, проверяет ``node_modules``, поднимает API на всех
-интерфейсах и dev-сервер Expo. Ctrl+C останавливает оба процесса.
+интерфейсах и dev-сервер Expo, передавая ему выбранный LAN-адрес. Ctrl+C
+останавливает оба процесса.
 
 Зачем ``--host 0.0.0.0``: приложение на телефоне обращается к API по LAN-адресу
 компьютера, а uvicorn по умолчанию слушает только 127.0.0.1.
@@ -331,7 +332,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--app-port", type=int, default=8081, help="Expo port (default 8081)")
     parser.add_argument("--web", action="store_true", help="open the web app right away")
     parser.add_argument(
-        "--lan-ip", default=None, help="address to print for Expo Go (auto-detected by default)"
+        "--lan-ip",
+        default=None,
+        help="LAN address for the Expo Go link and QR code (auto-detected by default)",
     )
     parser.add_argument("--api-only", action="store_true", help="start only the API")
     parser.add_argument("--app-only", action="store_true", help="start only Expo")
@@ -359,6 +362,13 @@ def main(argv: list[str] | None = None) -> int:
     env["APP_WEB_URL"] = f"http://localhost:{args.app_port}/auth/callback"
 
     lan = lan_addresses(args.lan_ip)
+
+    # Expo выбирает адрес по маршруту по умолчанию, а на Windows с VPN, VMware
+    # и WSL это часто виртуальный адаптер, недоступный с телефона. Передаём
+    # выбранный LAN-адрес явно: он должен совпадать с тем, что печатает describe.
+    if not args.api_only and lan:
+        env["REACT_NATIVE_PACKAGER_HOSTNAME"] = lan[0]
+
     if args.api_port != 8000:
         # Клиент по умолчанию ищет API на :8000 — подсказываем ему другой порт
         host = lan or "localhost"
