@@ -36,6 +36,7 @@ export interface UserProfile {
 export interface Checkin {
   id: string;
   beerName: string;
+  brewery?: string;
   volumeMl: number;
   abv: number;
   rating: number;

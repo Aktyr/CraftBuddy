@@ -15,6 +15,7 @@ function toPayload(checkin: Checkin): CheckinPayload {
   return {
     id: checkin.id,
     beerName: checkin.beerName,
+    brewery: checkin.brewery,
     volumeMl: checkin.volumeMl,
     abv: checkin.abv,
     rating: checkin.rating,
@@ -30,6 +31,7 @@ function toRemote(row: ApiCheckin): RemoteCheckin {
   return {
     id: row.id,
     beerName: row.beerName,
+    brewery: row.brewery ?? undefined,
     volumeMl: row.volumeMl,
     abv: row.abv,
     rating: row.rating,

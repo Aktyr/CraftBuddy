@@ -20,6 +20,7 @@ import { useActiveCheckins } from "../hooks/useActiveCheckins";
 import { useNow } from "../hooks/useNow";
 import { calculateProjectedBac } from "../lib/bac";
 import { getBeerAccent } from "../lib/beerColor";
+import { validateCheckinForm } from "../lib/checkinValidation";
 import { getCheckinBlockReason } from "../lib/companion";
 import {
   BEER_TYPES,
@@ -43,13 +44,20 @@ export default function CheckinScreen() {
   const activeCheckins = useActiveCheckins();
   const now = useNow(30_000, activeCheckins);
   const [name, setName] = useState("");
+  const [brewery, setBrewery] = useState("");
   const [volume, setVolume] = useState("500");
   const [abv, setAbv] = useState("5");
   const [rating, setRating] = useState(0);
   const [beerType, setBeerType] = useState<BeerType>("light");
   const [tasteTags, setTasteTags] = useState<TasteTag[]>([]);
+  const [touched, setTouched] = useState({
+    name: false,
+    volume: false,
+    abv: false,
+  });
   const params = useLocalSearchParams<{
     scannedName?: string;
+    scannedBrewery?: string;
     scannedAbv?: string;
     scannedBarcode?: string;
     scannedType?: BeerType;
@@ -81,8 +89,10 @@ export default function CheckinScreen() {
 
   if (appliedFormKey !== formKey) {
     setAppliedFormKey(formKey);
+    setTouched({ name: false, volume: false, abv: false });
     if (editingCheckin) {
       setName(editingCheckin.beerName);
+      setBrewery(editingCheckin.brewery ?? "");
       setAbv(String(editingCheckin.abv));
       setBeerType(editingCheckin.beerType);
       setVolume(String(editingCheckin.volumeMl));
@@ -90,6 +100,7 @@ export default function CheckinScreen() {
       setRating(editingCheckin.rating);
     } else {
       setName(params.scannedName ?? "");
+      setBrewery(params.scannedBrewery ?? "");
       setAbv(params.scannedAbv ?? "5");
       setBeerType(params.scannedType ?? "light");
       setVolume(params.scannedVolume ?? "500");
@@ -146,25 +157,26 @@ export default function CheckinScreen() {
     }
   }
 
-  const volumeNum = parseInt(volume, 10);
-  const abvNum = parseFloat(abv.replace(",", "."));
-  const isValid =
-    name.trim().length > 0 &&
-    !isNaN(volumeNum) &&
-    volumeNum > 0 &&
-    volumeNum <= MAX_VOLUME_ML &&
-    !isNaN(abvNum) &&
-    abvNum > 0 &&
-    abvNum <= MAX_ABV_PERCENT &&
-    rating > 0;
+  const validation = validateCheckinForm({ name, volume, abv, rating });
+  const isValid = validation.valid;
+  const showNameError =
+    (touched.name || name.trim().length > 0) && !!validation.errors.name;
+  const showVolumeError =
+    (touched.volume || volume.trim().length > 0) && !!validation.errors.volume;
+  const showAbvError =
+    (touched.abv || abv.trim().length > 0) && !!validation.errors.abv;
 
   const onSave = () => {
+    if (!validation.parsed) return;
+    const parsed = validation.parsed;
+    const trimmedBrewery = brewery.trim() || undefined;
     if (editingCheckin) {
       const success = updateCheckin(editingCheckin.id, {
-        beerName: name.trim(),
-        volumeMl: volumeNum,
-        abv: abvNum,
-        rating,
+        beerName: parsed.name,
+        brewery: trimmedBrewery,
+        volumeMl: parsed.volumeMl,
+        abv: parsed.abv,
+        rating: parsed.rating,
         beerType,
         tasteTags,
       });
@@ -179,10 +191,11 @@ export default function CheckinScreen() {
     } else {
       const checkin: Checkin = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        beerName: name.trim(),
-        volumeMl: volumeNum,
-        abv: abvNum,
-        rating,
+        beerName: parsed.name,
+        brewery: trimmedBrewery,
+        volumeMl: parsed.volumeMl,
+        abv: parsed.abv,
+        rating: parsed.rating,
         glassType: profile?.preferredGlass ?? "pint",
         beerType,
         tasteTags,
@@ -240,37 +253,92 @@ export default function CheckinScreen() {
           <Text style={styles.title}>{headerTitle}</Text>
           <Text style={styles.label}>Название сорта</Text>
           <TextInput
-            style={[styles.input, isRepeatMode && styles.inputDisabled]}
+            style={[
+              styles.input,
+              showNameError && styles.inputError,
+              isRepeatMode && styles.inputDisabled,
+            ]}
             value={name}
             onChangeText={setName}
+            onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
             placeholder="Например, Hazy IPA"
             placeholderTextColor={colors.textLight}
             editable={!isRepeatMode}
+            maxLength={120}
+          />
+          <Text
+            style={[styles.fieldHint, showNameError && styles.fieldError]}
+            accessibilityRole={showNameError ? "alert" : undefined}
+          >
+            {showNameError
+              ? validation.errors.name
+              : "Обязательное поле: название сорта."}
+          </Text>
+          <Text style={styles.label}>Пивоварня</Text>
+          <TextInput
+            style={[styles.input, isRepeatMode && styles.inputDisabled]}
+            value={brewery}
+            onChangeText={setBrewery}
+            placeholder="Например, Craft Lab"
+            placeholderTextColor={colors.textLight}
+            editable={!isRepeatMode}
+            maxLength={120}
           />
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>Объём, мл</Text>
               <TextInput
-                style={[styles.input, isRepeatMode && styles.inputDisabled]}
+                style={[
+                  styles.input,
+                  showVolumeError && styles.inputError,
+                  isRepeatMode && styles.inputDisabled,
+                ]}
                 value={volume}
                 onChangeText={setVolume}
+                onBlur={() => setTouched((prev) => ({ ...prev, volume: true }))}
                 keyboardType="numeric"
                 placeholder="500"
                 placeholderTextColor={colors.textLight}
                 editable={!isRepeatMode}
+                maxLength={5}
               />
+              <Text
+                style={[
+                  styles.fieldHint,
+                  showVolumeError && styles.fieldError,
+                ]}
+                accessibilityRole={showVolumeError ? "alert" : undefined}
+              >
+                {showVolumeError
+                  ? validation.errors.volume
+                  : `Допустимо: 1–${MAX_VOLUME_ML} мл.`}
+              </Text>
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>Крепость, %</Text>
               <TextInput
-                style={[styles.input, isRepeatMode && styles.inputDisabled]}
+                style={[
+                  styles.input,
+                  showAbvError && styles.inputError,
+                  isRepeatMode && styles.inputDisabled,
+                ]}
                 value={abv}
                 onChangeText={setAbv}
+                onBlur={() => setTouched((prev) => ({ ...prev, abv: true }))}
                 keyboardType="decimal-pad"
                 placeholder="5.0"
                 placeholderTextColor={colors.textLight}
                 editable={!isRepeatMode}
+                maxLength={5}
               />
+              <Text
+                style={[styles.fieldHint, showAbvError && styles.fieldError]}
+                accessibilityRole={showAbvError ? "alert" : undefined}
+              >
+                {showAbvError
+                  ? validation.errors.abv
+                  : `Допустимо: 0,1–${MAX_ABV_PERCENT}%.`}
+              </Text>
             </View>
           </View>
           <Text style={styles.label}>Тип пива</Text>
@@ -327,6 +395,9 @@ export default function CheckinScreen() {
               </Pressable>
             ))}
           </View>
+          {validation.errors.rating ? (
+            <Text style={styles.fieldHint}>{validation.errors.rating}</Text>
+          ) : null}
           <Text style={styles.label}>Вкус</Text>
           <TasteChips
             selected={tasteTags}
@@ -374,9 +445,22 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 16,
   },
+  inputError: {
+    borderColor: colors.danger,
+  },
   inputDisabled: {
     backgroundColor: colors.surfaceDisabled,
     color: colors.textMuted,
+  },
+  fieldHint: {
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.textMuted,
+    marginTop: 4,
+  },
+  fieldError: {
+    color: colors.dangerText,
+    fontWeight: "600",
   },
   row: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   stars: { flexDirection: "row", gap: 6 },

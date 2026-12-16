@@ -8,7 +8,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { ComponentProps, useCallback, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { findBeerByBarcode } from "../lib/beers";
+import { findBeerByBarcode, mapStyleToBeerType } from "../lib/beers";
 import {
   findSupabaseBeerByBarcode,
   isSupabaseConfigured,
@@ -97,7 +97,10 @@ export default function ScannerScreen() {
       const beerName = localBeer?.name ?? supabaseMatch?.beer.name;
       const beerAbv = localBeer?.abv ?? supabaseMatch?.beer.abv;
       const beerVolume = supabaseMatch?.volumeMl;
-      const beerType = localBeer?.type;
+      const beerType =
+        localBeer?.type ?? mapStyleToBeerType(supabaseMatch?.beer.style);
+      const brewery =
+        localBeer?.brewery?.trim() || supabaseMatch?.beer.brewery?.trim();
 
       // Берём последний чекин с этим штрихкодом, а не первый
       let existingCheckin: Checkin | undefined;
@@ -113,12 +116,16 @@ export default function ScannerScreen() {
       };
       if (existingCheckin) {
         params.scannedName = existingCheckin.beerName;
+        if (existingCheckin.brewery) {
+          params.scannedBrewery = existingCheckin.brewery;
+        }
         params.scannedAbv = String(existingCheckin.abv);
         params.scannedType = existingCheckin.beerType;
         params.scannedVolume = String(existingCheckin.volumeMl);
         params.scannedTasteTags = JSON.stringify(existingCheckin.tasteTags);
       } else if (beerName) {
         params.scannedName = beerName;
+        if (brewery) params.scannedBrewery = brewery;
         if (beerAbv != null) params.scannedAbv = String(beerAbv);
         if (beerType) params.scannedType = beerType;
         if (beerVolume != null) params.scannedVolume = String(beerVolume);

@@ -41,6 +41,7 @@ export interface AuthResponse extends AuthTokens {
 export interface CheckinPayload {
   id: string;
   beerName: string;
+  brewery?: string | null;
   volumeMl: number;
   abv: number;
   rating: number;
@@ -414,6 +415,8 @@ export interface ApiReview {
   beerId: string | null;
   /** Название сорта из каталога; у журнальных обзоров отсутствует */
   beerName: string | null;
+  /** Пивоварня из каталога; у журнальных обзоров и старых кэшей отсутствует */
+  brewery?: string | null;
   source: string;
   author: string;
   rating: number | null;
@@ -458,6 +461,7 @@ export function fetchReviewStats(): Promise<ApiReviewStats> {
 export interface ApiBeerReviews {
   beerId: string;
   beerName: string;
+  brewery?: string | null;
   reviewCount: number;
   avgRating: number | null;
   lastPublishedAt: number | null;
