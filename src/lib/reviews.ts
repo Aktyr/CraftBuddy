@@ -1,5 +1,4 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import reviewData from "../data/reviews.json";
 import {
   ApiBeerReviews,
   ApiReview,
@@ -16,19 +15,15 @@ import { SERVER_ENABLED } from "./server";
 
 export type { ApiBeerReviews, ApiReview, ApiReviewStats };
 
-/**
- * Снимок отзывов, собранный парсером и закоммиченный в репозиторий.
- *
- * В локальном режиме сервер не нужен: приложение читает этот файл и само
- * фильтрует ленту. Данные обновляются скриптом `server/app/parsers`, а не
- * запросами из приложения.
- */
-const LOCAL_REVIEWS: ApiReview[] = (reviewData as unknown[]).filter(
-  isReview,
-);
-
 const REVIEW_CACHE_KEY = "craftbuddy-supabase-reviews-v1";
 const REVIEW_CACHE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * Сколько отзывов храним на устройстве. Полная лента весит около 160 КБ,
+ * а для офлайн-просмотра достаточно свежей страницы: кэш остаётся небольшим
+ * и не раздувает AsyncStorage.
+ */
+const REVIEW_CACHE_LIMIT = 100;
 
 interface StoredReviewSnapshot {
   fetchedAt: number;
@@ -144,6 +139,15 @@ async function saveSnapshot(snapshot: StoredReviewSnapshot): Promise<void> {
 }
 
 async function getSupabaseSnapshot(forceRefresh = false): Promise<ApiReview[]> {
+  if (!isSupabaseConfigured) {
+    const stored = memorySnapshot ?? (await loadStoredSnapshot());
+    memorySnapshot = stored;
+    reviewDataNotice = stored
+      ? "Supabase не настроен. Показан сохранённый кэш отзывов."
+      : "Supabase не настроен. Отзывы недоступны.";
+    return stored?.reviews ?? [];
+  }
+
   if (!forceRefresh && memorySnapshot) {
     const fresh =
       Date.now() - memorySnapshot.fetchedAt < REVIEW_CACHE_TTL_MS;
@@ -171,20 +175,21 @@ async function getSupabaseSnapshot(forceRefresh = false): Promise<ApiReview[]> {
       };
       memorySnapshot = snapshot;
       reviewDataNotice = null;
-      await saveSnapshot(snapshot);
+      // В памяти держим всю ленту, а на диск кладём только свежую часть.
+      await saveSnapshot({
+        fetchedAt: snapshot.fetchedAt,
+        reviews: snapshot.reviews.slice(0, REVIEW_CACHE_LIMIT),
+      });
       return snapshot.reviews;
     } catch (error) {
       const detail =
         error instanceof Error ? error.message : "неизвестная ошибка";
       reviewDataNotice = stored
         ? "Supabase недоступен. Показан сохранённый кэш отзывов."
-        : "Supabase недоступен. Показан встроенный снимок отзывов.";
+        : "Supabase недоступен. Сохранённого кэша нет.";
       console.warn(`Не удалось обновить отзывы из Supabase: ${detail}`, error);
-      memorySnapshot = stored ?? {
-        fetchedAt: 0,
-        reviews: LOCAL_REVIEWS,
-      };
-      return memorySnapshot.reviews;
+      memorySnapshot = stored;
+      return stored?.reviews ?? [];
     }
   })().finally(() => {
     snapshotRequest = null;
@@ -198,8 +203,7 @@ export function getReviewDataNotice(): string | null {
 }
 
 async function getAllReviews(forceRefresh = false): Promise<ApiReview[]> {
-  if (isSupabaseConfigured) return getSupabaseSnapshot(forceRefresh);
-  return LOCAL_REVIEWS;
+  return getSupabaseSnapshot(forceRefresh);
 }
 
 function groupReviews(reviews: ApiReview[], query?: string): ApiBeerReviews[] {
@@ -269,7 +273,7 @@ function groupReviews(reviews: ApiReview[], query?: string): ApiBeerReviews[] {
 
 /**
  * Лента отзывов. При заданном `EXPO_PUBLIC_API_URL` берёт данные с сервера,
- * иначе — из закоммиченного снапшота.
+ * иначе — из Supabase или сохранённого на устройстве кэша.
  */
 export function fetchReviews(
   options: {

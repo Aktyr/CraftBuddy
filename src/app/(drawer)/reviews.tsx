@@ -403,9 +403,10 @@ export default function ReviewsScreen() {
   const showError = error !== null && shownCount === 0;
   const filtersActive = view !== "list" || source !== null;
 
-  const statsLine = stats
-    ? `Всего в базе: ${pluralReviews(stats.total)}`
-    : null;
+  const statsLine =
+    stats && stats.total > 0
+      ? `Всего в базе: ${pluralReviews(stats.total)}`
+      : null;
 
   return (
     <View style={styles.container}>
