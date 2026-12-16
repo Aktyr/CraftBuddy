@@ -73,15 +73,21 @@ describe("Supabase review pagination", () => {
     });
 
     expect(calls).toEqual([
-      [0, 100],
-      [100, 100],
+      [0, 20],
+      [20, 20],
+      [40, 20],
+      [60, 20],
+      [80, 20],
+      [100, 20],
+      [120, 20],
+      [140, 20],
     ]);
     expect(reviews).toHaveLength(150);
     expect(reviews[149].id).toBe("review-149");
   });
 
   it("читает ещё одну страницу, если предыдущая пришла полной", async () => {
-    const full = Array.from({ length: 100 }, (_, i) => makeRow(i));
+    const full = Array.from({ length: 20 }, (_, i) => makeRow(i));
     const calls: number[] = [];
 
     const reviews = await fetchAllReviewPages(async (offset, limit) => {
@@ -89,8 +95,8 @@ describe("Supabase review pagination", () => {
       return offset === 0 ? full.slice(0, limit) : [];
     });
 
-    expect(calls).toEqual([0, 100]);
-    expect(reviews).toHaveLength(100);
+    expect(calls).toEqual([0, 20]);
+    expect(reviews).toHaveLength(20);
   });
 
   it("пробрасывает ошибку страницы, чтобы вызывающий код взял кэш", async () => {

@@ -9,6 +9,14 @@ export const isSupabaseConfigured =
   Boolean(supabaseAnonKey) &&
   /^https?:\/\//i.test(supabaseUrl ?? "");
 
+// Переиспользуемое соединение с Supabase зависает после нескольких запросов
+// подряд, поэтому просим сервер закрывать его после каждого ответа.
+const supabaseFetch: typeof fetch = (input, init) => {
+  const headers = new Headers(init?.headers);
+  headers.set("Connection", "close");
+  return fetch(input, { ...init, headers });
+};
+
 export const supabase: SupabaseClient | null =
   isSupabaseConfigured && supabaseUrl && supabaseAnonKey
     ? createClient(supabaseUrl, supabaseAnonKey, {
@@ -16,6 +24,7 @@ export const supabase: SupabaseClient | null =
           persistSession: false,
           autoRefreshToken: false,
         },
+        global: { fetch: supabaseFetch },
       })
     : null;
 
@@ -102,8 +111,12 @@ export async function findSupabaseBeerByBarcode(barcode: string): Promise<{
   return { beer: beer as SupabaseBeer, volumeMl: data.volume_ml };
 }
 
-/** Размер страницы отзывов: небольшая пачка надёжнее большого ответа. */
-const REVIEW_PAGE_SIZE = 100;
+/**
+ * Размер страницы отзывов. Ответ на 20 строк весит около 10 КБ и приходит
+ * целиком, а пачки от 50 строк (~25 КБ) зависают на сетевом пути и уходят
+ * в таймаут.
+ */
+const REVIEW_PAGE_SIZE = 20;
 
 /**
  * Предел ожидания одной страницы отзывов. Без него подвисший ответ держит
