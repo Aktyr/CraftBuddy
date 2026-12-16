@@ -17,7 +17,9 @@ npx eas-cli@latest build -p android --profile preview      # APK
 ```
 
 Перед сборкой убедитесь, что `EXPO_PUBLIC_VK_CLIENT_ID=54948436`, а
-`EXPO_PUBLIC_API_URL` пуст. В `app.json` уже указаны package
+`EXPO_PUBLIC_API_URL` пуст. Публичные `EXPO_PUBLIC_SUPABASE_URL` и
+`EXPO_PUBLIC_SUPABASE_ANON_KEY` уже прописаны в `eas.json` для обоих профилей.
+В `app.json` уже указаны package
 `com.aktyr.craftbuddy`, иконка, adaptive-иконка, сплэш и только разрешение
 `CAMERA` (без `RECORD_AUDIO`).
 

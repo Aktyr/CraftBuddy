@@ -8,7 +8,9 @@
       "distribution": "internal",
       "environment": "preview",
       "env": {
-        "EXPO_PUBLIC_VK_CLIENT_ID": "54948436"
+        "EXPO_PUBLIC_VK_CLIENT_ID": "54948436",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://gtoyokkfbhsngmhvbulm.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_QSdCp0JbY7xeBdh6e7JGQA_3oYtsA-h"
       },
       "android": {
         "buildType": "apk"
@@ -17,7 +19,9 @@
     "production": {
       "environment": "production",
       "env": {
-        "EXPO_PUBLIC_VK_CLIENT_ID": "54948436"
+        "EXPO_PUBLIC_VK_CLIENT_ID": "54948436",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://gtoyokkfbhsngmhvbulm.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_QSdCp0JbY7xeBdh6e7JGQA_3oYtsA-h"
       },
       "android": {
         "buildType": "app-bundle"
