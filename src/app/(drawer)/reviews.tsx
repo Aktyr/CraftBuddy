@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
+import BreweryBadge from "../../components/BreweryBadge";
 import ReviewsFilterModal from "../../components/ReviewsFilterModal";
 import {
   ApiBeerReviews,
@@ -23,6 +24,7 @@ import {
   fetchReviews,
   getReviewDataNotice,
 } from "../../lib/reviews";
+import type { ReviewSortMode } from "../../lib/reviews";
 import { colors } from "../../lib/theme";
 
 type ViewMode = "list" | "beers";
@@ -102,6 +104,8 @@ export default function ReviewsScreen() {
   const insets = useSafeAreaInsets();
   const [view, setView] = useState<ViewMode>("list");
   const [source, setSource] = useState<string | null>(null);
+  const [sort, setSort] = useState<ReviewSortMode>("fresh");
+  const [minRating, setMinRating] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -138,24 +142,35 @@ export default function ReviewsScreen() {
 
   const loadList = useCallback(
     async (offset: number, forceRefresh = false) => {
-      const data = await fetchReviews({
-        source: source ?? undefined,
-        q: debouncedQuery || undefined,
-        limit: PAGE_SIZE,
-        offset,
-      }, forceRefresh);
+      const data = await fetchReviews(
+        {
+          source: source ?? undefined,
+          q: debouncedQuery || undefined,
+          sort,
+          minRating: minRating || undefined,
+          limit: PAGE_SIZE,
+          offset,
+        },
+        forceRefresh,
+      );
       setReviews((current) => (offset === 0 ? data : [...current, ...data]));
       setHasMore(data.length === PAGE_SIZE);
       setMoreError(null);
     },
-    [source, debouncedQuery],
+    [source, debouncedQuery, sort, minRating],
   );
 
-  const loadGroups = useCallback(async (forceRefresh = false) => {
-    setGroups(
-      await fetchReviewGroups(debouncedQuery || undefined, forceRefresh),
-    );
-  }, [debouncedQuery]);
+  const loadGroups = useCallback(
+    async (forceRefresh = false) => {
+      setGroups(
+        await fetchReviewGroups(debouncedQuery || undefined, forceRefresh, {
+          sort,
+          minRating: minRating || undefined,
+        }),
+      );
+    },
+    [debouncedQuery, sort, minRating],
+  );
 
   const load = useCallback(
     async (mode: "initial" | "refresh" = "initial") => {
@@ -249,6 +264,21 @@ export default function ReviewsScreen() {
     [openBeer, beerReviews],
   );
 
+  const sourceOptions = useMemo(() => {
+    const options = [...SOURCES];
+    const known = new Set(
+      SOURCES.map((option) => option.key).filter(
+        (key): key is string => key !== null,
+      ),
+    );
+    for (const key of Object.keys(stats?.bySource ?? {})) {
+      if (!known.has(key)) {
+        options.push({ key, label: sourceLabel(key) });
+      }
+    }
+    return options;
+  }, [stats]);
+
   const renderReview = useCallback(
     ({ item }: { item: ApiReview }) => {
       const { title, body } = splitReview(item);
@@ -267,6 +297,7 @@ export default function ReviewsScreen() {
                 {sourceLabel(item.source)} · {item.author}
                 {date ? ` · ${date}` : ""}
               </Text>
+              <BreweryBadge brewery={item.brewery} />
             </View>
             {item.rating !== null && (
               <View
@@ -347,6 +378,7 @@ export default function ReviewsScreen() {
                 {pluralReviews(item.reviewCount)}
                 {lastSeen ? ` · последний ${lastSeen}` : ""}
               </Text>
+              <BreweryBadge brewery={item.brewery} />
             </View>
             {item.avgRating !== null && (
               <View
@@ -401,7 +433,8 @@ export default function ReviewsScreen() {
   const shownCount = isBeerView ? groups.length : reviews.length;
   const showSpinner = loading && shownCount === 0;
   const showError = error !== null && shownCount === 0;
-  const filtersActive = view !== "list" || source !== null;
+  const filtersActive =
+    view !== "list" || source !== null || sort !== "fresh" || minRating > 0;
 
   const statsLine =
     stats && stats.total > 0
@@ -444,7 +477,9 @@ export default function ReviewsScreen() {
             value={query}
             onChangeText={setQuery}
             placeholder={
-              isBeerView ? "Название сорта" : "Пиво, автор или текст"
+              isBeerView
+                ? "Название сорта или пивоварня"
+                : "Пиво, пивоварня, автор или текст"
             }
             placeholderTextColor={colors.textLight}
             returnKeyType="search"
@@ -597,9 +632,13 @@ export default function ReviewsScreen() {
         onClose={() => setFiltersOpen(false)}
         view={view}
         onViewChange={setView}
+        sort={sort}
+        onSortChange={setSort}
+        minRating={minRating}
+        onMinRatingChange={setMinRating}
         source={source}
         onSourceChange={setSource}
-        sources={SOURCES}
+        sources={sourceOptions}
         sourceCounts={stats?.bySource ?? {}}
         total={stats?.total}
       />

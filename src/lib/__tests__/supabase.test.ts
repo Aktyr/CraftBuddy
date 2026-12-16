@@ -27,12 +27,13 @@ describe("Supabase review mapping", () => {
         text: "Отзыв",
         published_at: "2026-12-11T00:00:00.000Z",
         source_url: "https://example.test/review",
-        beers: { name: "Пиво" },
+        beers: { name: "Пиво", brewery: "Craft Lab" },
       }),
     ).toEqual({
       id: "review-1",
       beerId: "beer-1",
       beerName: "Пиво",
+      brewery: "Craft Lab",
       source: "winestyle.ru",
       author: "Автор",
       rating: 4.5,
@@ -55,6 +56,7 @@ describe("Supabase review mapping", () => {
       beers: null,
     };
     expect(mapSupabaseReview(row).beerName).toBeNull();
+    expect(mapSupabaseReview(row).brewery).toBeNull();
     expect(mapSupabaseReview(row).publishedAt).toBeNull();
     expect(() =>
       mapSupabaseReview({ ...row, published_at: "not-a-date" }),

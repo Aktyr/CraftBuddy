@@ -15,6 +15,8 @@ import { SERVER_ENABLED } from "./server";
 
 export type { ApiBeerReviews, ApiReview, ApiReviewStats };
 
+export type ReviewSortMode = "fresh" | "brewery";
+
 const REVIEW_CACHE_KEY = "craftbuddy-supabase-reviews-v1";
 const REVIEW_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -44,6 +46,9 @@ function isReview(item: unknown): item is ApiReview {
     typeof value.sourceUrl === "string" &&
     (typeof value.beerId === "string" || value.beerId === null) &&
     (typeof value.beerName === "string" || value.beerName === null) &&
+    (value.brewery === undefined ||
+      value.brewery === null ||
+      typeof value.brewery === "string") &&
     (typeof value.rating === "number" || value.rating === null) &&
     (typeof value.publishedAt === "number" || value.publishedAt === null)
   );
@@ -68,31 +73,57 @@ function matches(review: ApiReview, query: string): boolean {
   const needle = fold(query);
   if (!needle) return true;
 
-  return [review.beerName ?? "", review.author, review.text].some((value) =>
-    fold(value).includes(needle),
-  );
+  return [
+    review.beerName ?? "",
+    review.brewery ?? "",
+    review.author,
+    review.text,
+  ].some((value) => fold(value).includes(needle));
+}
+
+/** Пустые пивоварни уходят в конец при сортировке по пивоварне. */
+function compareBrewery(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): number {
+  const left = (a ?? "").trim();
+  const right = (b ?? "").trim();
+  if (!left && right) return 1;
+  if (left && !right) return -1;
+  return left.localeCompare(right, "ru", { sensitivity: "base" });
 }
 
 function queryReviews(
   reviews: ApiReview[],
   options: {
-  source?: string;
-  beerId?: string;
-  q?: string;
-  limit?: number;
-  offset?: number;
+    source?: string;
+    beerId?: string;
+    q?: string;
+    sort?: ReviewSortMode;
+    minRating?: number;
+    limit?: number;
+    offset?: number;
   },
 ): ApiReview[] {
   const offset = options.offset ?? 0;
   const limit = options.limit ?? 50;
 
-  return reviews.filter(
-    (review) =>
-      (!options.source || review.source === options.source) &&
-      (!options.beerId || review.beerId === options.beerId) &&
-      (!options.q || matches(review, options.q)),
-  )
-    .sort(byPublishedAt)
+  return reviews
+    .filter(
+      (review) =>
+        (!options.source || review.source === options.source) &&
+        (!options.beerId || review.beerId === options.beerId) &&
+        (!options.q || matches(review, options.q)) &&
+        (!options.minRating ||
+          (review.rating !== null && review.rating >= options.minRating)),
+    )
+    .sort((a, b) => {
+      if (options.sort === "brewery") {
+        const byBrewery = compareBrewery(a.brewery, b.brewery);
+        if (byBrewery !== 0) return byBrewery;
+      }
+      return byPublishedAt(a, b);
+    })
     .slice(offset, offset + limit);
 }
 
@@ -206,13 +237,18 @@ async function getAllReviews(forceRefresh = false): Promise<ApiReview[]> {
   return getSupabaseSnapshot(forceRefresh);
 }
 
-function groupReviews(reviews: ApiReview[], query?: string): ApiBeerReviews[] {
+function groupReviews(
+  reviews: ApiReview[],
+  query?: string,
+  options: { sort?: ReviewSortMode; minRating?: number } = {},
+): ApiBeerReviews[] {
   const needle = query ? fold(query) : "";
   const groups = new Map<
     string,
     {
       beerId: string;
       beerName: string;
+      brewery: string | null;
       count: number;
       ratingSum: number;
       ratedCount: number;
@@ -222,17 +258,33 @@ function groupReviews(reviews: ApiReview[], query?: string): ApiBeerReviews[] {
 
   for (const review of reviews) {
     if (!review.beerId || !review.beerName) continue;
-    if (needle && !fold(review.beerName).includes(needle)) continue;
+    if (
+      options.minRating &&
+      (review.rating === null || review.rating < options.minRating)
+    ) {
+      continue;
+    }
+    if (
+      needle &&
+      !fold(review.beerName).includes(needle) &&
+      !fold(review.brewery ?? "").includes(needle)
+    ) {
+      continue;
+    }
 
     const group = groups.get(review.beerId) ?? {
       beerId: review.beerId,
       beerName: review.beerName,
+      brewery: review.brewery?.trim() || null,
       count: 0,
       ratingSum: 0,
       ratedCount: 0,
       lastPublishedAt: null,
     };
 
+    if (!group.brewery && review.brewery?.trim()) {
+      group.brewery = review.brewery.trim();
+    }
     group.count += 1;
     if (review.rating !== null) {
       group.ratingSum += review.rating;
@@ -251,6 +303,10 @@ function groupReviews(reviews: ApiReview[], query?: string): ApiBeerReviews[] {
 
   return [...groups.values()]
     .sort((a, b) => {
+      if (options.sort === "brewery") {
+        const byBrewery = compareBrewery(a.brewery, b.brewery);
+        if (byBrewery !== 0) return byBrewery;
+      }
       if (a.lastPublishedAt === null && b.lastPublishedAt === null) {
         return a.beerName.localeCompare(b.beerName, "ru");
       }
@@ -264,6 +320,7 @@ function groupReviews(reviews: ApiReview[], query?: string): ApiBeerReviews[] {
     .map((group) => ({
       beerId: group.beerId,
       beerName: group.beerName,
+      brewery: group.brewery,
       reviewCount: group.count,
       avgRating:
         group.ratedCount > 0 ? group.ratingSum / group.ratedCount : null,
@@ -280,6 +337,8 @@ export function fetchReviews(
     source?: string;
     beerId?: string;
     q?: string;
+    sort?: ReviewSortMode;
+    minRating?: number;
     limit?: number;
     offset?: number;
   } = {},
@@ -312,7 +371,8 @@ export async function fetchReviewStats(
 export async function fetchReviewGroups(
   q?: string,
   forceRefresh = false,
+  options: { sort?: ReviewSortMode; minRating?: number } = {},
 ): Promise<ApiBeerReviews[]> {
   if (!isSupabaseConfigured && SERVER_ENABLED) return fetchRemoteGroups(q);
-  return groupReviews(await getAllReviews(forceRefresh), q);
+  return groupReviews(await getAllReviews(forceRefresh), q, options);
 }

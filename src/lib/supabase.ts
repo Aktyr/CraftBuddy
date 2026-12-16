@@ -66,7 +66,10 @@ export interface SupabaseReviewRow {
   text: string;
   published_at: string | null;
   source_url: string;
-  beers: { name: string } | { name: string }[] | null;
+  beers:
+    | { name: string; brewery?: string | null }
+    | { name: string; brewery?: string | null }[]
+    | null;
 }
 
 export function mapSupabaseReview(row: SupabaseReviewRow): ApiReview {
@@ -78,10 +81,13 @@ export function mapSupabaseReview(row: SupabaseReviewRow): ApiReview {
     throw new Error(`Некорректная дата отзыва ${row.id} из Supabase.`);
   }
 
+  const brewery = beer?.brewery?.trim() || null;
+
   return {
     id: row.id,
     beerId: row.beer_id,
     beerName: beer?.name ?? null,
+    brewery,
     source: row.source,
     author: row.author,
     rating: row.rating,
@@ -155,7 +161,7 @@ export async function fetchSupabaseReviews(): Promise<ApiReview[]> {
       const { data, error } = await supabase
         .from("reviews")
         .select(
-          "id,beer_id,source,author,rating,text,published_at,source_url,beers(name)",
+          "id,beer_id,source,author,rating,text,published_at,source_url,beers(name,brewery)",
         )
         .order("published_at", { ascending: false, nullsFirst: false })
         .order("id", { ascending: true })

@@ -27,6 +27,7 @@ const REVIEWS: ApiReview[] = [
     id: "review-1",
     beerId: "beer-a",
     beerName: "Leffe Blonde",
+    brewery: "Zeta Brew",
     source: "winestyle.ru",
     author: "Анна",
     rating: 5,
@@ -38,6 +39,7 @@ const REVIEWS: ApiReview[] = [
     id: "review-2",
     beerId: "beer-a",
     beerName: "Leffe Blonde",
+    brewery: "Zeta Brew",
     source: "winestyle.ru",
     author: "Игорь",
     rating: 4,
@@ -60,6 +62,7 @@ const REVIEWS: ApiReview[] = [
     id: "review-4",
     beerId: "beer-b",
     beerName: "Petrus Red",
+    brewery: "Alpha Brew",
     source: "winestyle.ru",
     author: "Мария",
     rating: 4,
@@ -82,6 +85,7 @@ const REVIEWS: ApiReview[] = [
     id: "review-6",
     beerId: "beer-b",
     beerName: "Petrus Red",
+    brewery: "Alpha Brew",
     source: "winestyle.ru",
     author: "Пётр",
     rating: 5,
@@ -117,15 +121,39 @@ describe("лента отзывов", () => {
     expect(pivo.every((review) => review.source === "pivo.by")).toBe(true);
   });
 
-  it("ищет по названию, автору и тексту", async () => {
+  it("ищет по названию, пивоварне, автору и тексту", async () => {
     const byName = await fetchReviews({ q: "Leffe" }, true);
     expect(byName).toHaveLength(2);
     expect(byName.every((review) => review.beerName === "Leffe Blonde")).toBe(
       true,
     );
 
+    const byBrewery = await fetchReviews({ q: "alpha" }, true);
+    expect(byBrewery.map((review) => review.id)).toEqual([
+      "review-4",
+      "review-6",
+    ]);
+
     const byText = await fetchReviews({ q: "бельгийское" }, true);
     expect(byText.map((review) => review.id)).toEqual(["review-1"]);
+  });
+
+  it("сортирует по пивоварне и фильтрует по оценке", async () => {
+    const byBrewery = await fetchReviews({ sort: "brewery", limit: 50 }, true);
+    expect(byBrewery.map((review) => review.id)).toEqual([
+      "review-4",
+      "review-6",
+      "review-1",
+      "review-2",
+      "review-5",
+      "review-3",
+    ]);
+
+    const topRated = await fetchReviews({ minRating: 5 }, true);
+    expect(topRated.map((review) => review.id)).toEqual([
+      "review-1",
+      "review-6",
+    ]);
   });
 
   it("фильтрует по сорту и уважает пагинацию", async () => {
@@ -162,6 +190,7 @@ describe("лента отзывов", () => {
 
     const leffe = groups.find((group) => group.beerId === "beer-a");
     expect(leffe?.reviewCount).toBe(2);
+    expect(leffe?.brewery).toBe("Zeta Brew");
     expect(leffe?.avgRating).toBe(4.5);
     expect(leffe?.lastPublishedAt).toBe(
       Date.parse("2026-12-10T00:00:00.000Z"),
@@ -169,6 +198,19 @@ describe("лента отзывов", () => {
 
     const filtered = await fetchReviewGroups("Leffe", true);
     expect(filtered.map((group) => group.beerId)).toEqual(["beer-a"]);
+
+    const byBrewery = await fetchReviewGroups(undefined, true, {
+      sort: "brewery",
+    });
+    expect(byBrewery.map((group) => group.beerId)).toEqual([
+      "beer-b",
+      "beer-a",
+    ]);
+
+    const topRated = await fetchReviewGroups(undefined, true, {
+      minRating: 5,
+    });
+    expect(topRated.every((group) => group.reviewCount === 1)).toBe(true);
   });
 
   it("хранит на устройстве только свежую часть ленты", async () => {
