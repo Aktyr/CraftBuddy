@@ -33,6 +33,9 @@ import { requestSync } from "../lib/sync";
 import { useAppStore } from "../store/useAppStore";
 import { BeerType, Checkin, TasteTag } from "../types";
 
+const NAME_MAX_LENGTH = 120;
+const BREWERY_MAX_LENGTH = 120;
+
 export default function CheckinScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -251,94 +254,148 @@ export default function CheckinScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <Text style={styles.title}>{headerTitle}</Text>
-          <Text style={styles.label}>Название сорта</Text>
-          <TextInput
-            style={[
-              styles.input,
-              showNameError && styles.inputError,
-              isRepeatMode && styles.inputDisabled,
-            ]}
-            value={name}
-            onChangeText={setName}
-            onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
-            placeholder="Например, Hazy IPA"
-            placeholderTextColor={colors.textLight}
-            editable={!isRepeatMode}
-            maxLength={120}
-          />
-          <Text
-            style={[styles.fieldHint, showNameError && styles.fieldError]}
-            accessibilityRole={showNameError ? "alert" : undefined}
-          >
-            {showNameError
-              ? validation.errors.name
-              : "Обязательное поле: название сорта."}
+          <Text style={styles.label}>
+            Название сорта <Text style={styles.required}>*</Text>
           </Text>
-          <Text style={styles.label}>Пивоварня</Text>
-          <TextInput
-            style={[styles.input, isRepeatMode && styles.inputDisabled]}
-            value={brewery}
-            onChangeText={setBrewery}
-            placeholder="Например, Craft Lab"
-            placeholderTextColor={colors.textLight}
-            editable={!isRepeatMode}
-            maxLength={120}
-          />
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>Объём, мл</Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  showVolumeError && styles.inputError,
-                  isRepeatMode && styles.inputDisabled,
-                ]}
-                value={volume}
-                onChangeText={setVolume}
-                onBlur={() => setTouched((prev) => ({ ...prev, volume: true }))}
-                keyboardType="numeric"
-                placeholder="500"
-                placeholderTextColor={colors.textLight}
-                editable={!isRepeatMode}
-                maxLength={5}
-              />
+          <View style={styles.inputWrap}>
+            <TextInput
+              style={[
+                styles.input,
+                styles.inputWithCounter,
+                showNameError && styles.inputError,
+                isRepeatMode && styles.inputDisabled,
+              ]}
+              value={name}
+              onChangeText={setName}
+              onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
+              placeholder="Например, Hazy IPA"
+              placeholderTextColor={colors.textLight}
+              editable={!isRepeatMode}
+              maxLength={NAME_MAX_LENGTH}
+            />
+            <View style={styles.inputLimitWrap} pointerEvents="none">
               <Text
                 style={[
-                  styles.fieldHint,
-                  showVolumeError && styles.fieldError,
+                  styles.inputLimit,
+                  showNameError && styles.inputLimitError,
                 ]}
-                accessibilityRole={showVolumeError ? "alert" : undefined}
               >
-                {showVolumeError
-                  ? validation.errors.volume
-                  : `Допустимо: 1–${MAX_VOLUME_ML} мл.`}
+                {name.length}/{NAME_MAX_LENGTH}
               </Text>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>Крепость, %</Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  showAbvError && styles.inputError,
-                  isRepeatMode && styles.inputDisabled,
-                ]}
-                value={abv}
-                onChangeText={setAbv}
-                onBlur={() => setTouched((prev) => ({ ...prev, abv: true }))}
-                keyboardType="decimal-pad"
-                placeholder="5.0"
-                placeholderTextColor={colors.textLight}
-                editable={!isRepeatMode}
-                maxLength={5}
-              />
-              <Text
-                style={[styles.fieldHint, showAbvError && styles.fieldError]}
-                accessibilityRole={showAbvError ? "alert" : undefined}
-              >
-                {showAbvError
-                  ? validation.errors.abv
-                  : `Допустимо: 0,1–${MAX_ABV_PERCENT}%.`}
+          </View>
+          {showNameError && (
+            <Text style={[styles.fieldHint, styles.fieldError]} accessibilityRole="alert">
+              {validation.errors.name}
+            </Text>
+          )}
+          <Text style={styles.label}>Пивоварня</Text>
+          <View style={styles.inputWrap}>
+            <TextInput
+              style={[
+                styles.input,
+                styles.inputWithCounter,
+                isRepeatMode && styles.inputDisabled,
+              ]}
+              value={brewery}
+              onChangeText={setBrewery}
+              placeholder="Например, Craft Lab"
+              placeholderTextColor={colors.textLight}
+              editable={!isRepeatMode}
+              maxLength={BREWERY_MAX_LENGTH}
+            />
+            <View style={styles.inputLimitWrap} pointerEvents="none">
+              <Text style={styles.inputLimit}>
+                {brewery.length}/{BREWERY_MAX_LENGTH}
               </Text>
+            </View>
+          </View>
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>
+                Объём, мл <Text style={styles.required}>*</Text>
+              </Text>
+              <View style={styles.inputWrap}>
+                <TextInput
+                  style={[
+                    styles.input,
+                    styles.inputWithLimit,
+                    showVolumeError && styles.inputError,
+                    isRepeatMode && styles.inputDisabled,
+                  ]}
+                  value={volume}
+                  onChangeText={setVolume}
+                  onBlur={() =>
+                    setTouched((prev) => ({ ...prev, volume: true }))
+                  }
+                  keyboardType="numeric"
+                  placeholder="500"
+                  placeholderTextColor={colors.textLight}
+                  editable={!isRepeatMode}
+                  maxLength={5}
+                />
+                <View style={styles.inputLimitWrap} pointerEvents="none">
+                  <Text
+                    style={[
+                      styles.inputLimit,
+                      showVolumeError && styles.inputLimitError,
+                    ]}
+                  >
+                    1–{MAX_VOLUME_ML} мл
+                  </Text>
+                </View>
+              </View>
+              {showVolumeError && (
+                <Text
+                  style={[styles.fieldHint, styles.fieldError]}
+                  accessibilityRole="alert"
+                >
+                  {validation.errors.volume}
+                </Text>
+              )}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>
+                Крепость, % <Text style={styles.required}>*</Text>
+              </Text>
+              <View style={styles.inputWrap}>
+                <TextInput
+                  style={[
+                    styles.input,
+                    styles.inputWithLimit,
+                    showAbvError && styles.inputError,
+                    isRepeatMode && styles.inputDisabled,
+                  ]}
+                  value={abv}
+                  onChangeText={setAbv}
+                  onBlur={() =>
+                    setTouched((prev) => ({ ...prev, abv: true }))
+                  }
+                  keyboardType="decimal-pad"
+                  placeholder="5.0"
+                  placeholderTextColor={colors.textLight}
+                  editable={!isRepeatMode}
+                  maxLength={5}
+                />
+                <View style={styles.inputLimitWrap} pointerEvents="none">
+                  <Text
+                    style={[
+                      styles.inputLimit,
+                      showAbvError && styles.inputLimitError,
+                    ]}
+                  >
+                    0,1–{MAX_ABV_PERCENT}%
+                  </Text>
+                </View>
+              </View>
+              {showAbvError && (
+                <Text
+                  style={[styles.fieldHint, styles.fieldError]}
+                  accessibilityRole="alert"
+                >
+                  {validation.errors.abv}
+                </Text>
+              )}
             </View>
           </View>
           <Text style={styles.label}>Тип пива</Text>
@@ -371,7 +428,9 @@ export default function CheckinScreen() {
               </Pressable>
             ))}
           </View>
-          <Text style={styles.label}>Оценка</Text>
+          <Text style={styles.label}>
+            Оценка <Text style={styles.required}>*</Text>
+          </Text>
           <View style={styles.stars}>
             {[1, 2, 3, 4, 5].map((n) => (
               <Pressable
@@ -436,6 +495,13 @@ const styles = StyleSheet.create({
     marginTop: 16,
     marginBottom: 8,
   },
+  required: {
+    color: colors.dangerText,
+    fontWeight: "700",
+  },
+  inputWrap: {
+    position: "relative",
+  },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -444,6 +510,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 12,
     fontSize: 16,
+  },
+  inputWithCounter: {
+    paddingBottom: 20,
+  },
+  inputWithLimit: {
+    paddingBottom: 22,
+  },
+  inputLimitWrap: {
+    position: "absolute",
+    right: 10,
+    bottom: 5,
+    alignItems: "flex-end",
+  },
+  inputLimit: {
+    fontSize: 11,
+    lineHeight: 14,
+    color: colors.textMuted,
+  },
+  inputLimitError: {
+    color: colors.dangerText,
+    fontWeight: "600",
   },
   inputError: {
     borderColor: colors.danger,
