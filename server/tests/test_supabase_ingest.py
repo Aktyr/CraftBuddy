@@ -66,6 +66,119 @@ def test_supabase_sink_inserts_then_skips_unchanged_review():
     )
 
 
+def test_supabase_sink_fills_missing_beer_fields_without_overwriting():
+    beers = [
+        {
+            "id": "beer-1",
+            "name": "Petrus Red",
+            "source": "winestyle.ru",
+            "brewery": "Старая пивоварня",
+            "style": "",
+            "abv": 5.0,
+            "source_url": "",
+            "image_url": "",
+            "volume_ml": None,
+        }
+    ]
+    patches: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        table = request.url.path.rsplit("/", 1)[-1]
+        if request.method == "GET" and table == "beers":
+            return httpx.Response(200, json=beers)
+        if request.method == "GET" and table == "reviews":
+            return httpx.Response(200, json=[])
+        if request.method == "PATCH" and table == "beers":
+            assert request.url.params["id"] == "eq.beer-1"
+            payload = json.loads(request.content)
+            patches.append(payload)
+            beers[0].update(payload)
+            return httpx.Response(204)
+        if request.method == "POST" and table == "reviews":
+            return httpx.Response(201, json=[])
+        raise AssertionError(f"Unexpected request: {request.method} {request.url}")
+
+    client = httpx.Client(
+        base_url="https://example.supabase.co/rest/v1/",
+        transport=httpx.MockTransport(handler),
+    )
+    review = ParsedReview(
+        source="winestyle.ru",
+        author="Аноним",
+        text="Отзыв",
+        source_url="https://winestyle.ru/products/Petrus-Red.html",
+        beer_name="Petrus Red",
+        beer_url="https://winestyle.ru/products/Petrus-Red.html",
+        brewery="De Brabandere",
+        style="Эль, Фландрский Красный Эль",
+        abv=8.5,
+        volume_ml=330,
+        image_url="https://winestyle.ru/image.webp",
+    )
+
+    with SupabaseReviewSink(
+        "https://example.supabase.co", "test-service-key", client=client
+    ) as sink:
+        assert sink.upsert([review]).created == 1
+    client.close()
+
+    assert len(patches) == 1
+    assert "id" not in patches[0]
+    assert "name" not in patches[0]
+    assert patches[0]["style"] == "Эль, Фландрский Красный Эль"
+    assert patches[0]["volume_ml"] == 330
+    assert patches[0]["source_url"] == "https://winestyle.ru/products/Petrus-Red.html"
+    # Уже заполненные поля не затираются.
+    assert beers[0]["brewery"] == "Старая пивоварня"
+    assert beers[0]["abv"] == 5.0
+
+
+def test_supabase_sink_skips_volume_column_before_migration():
+    requests: list[httpx.Request] = []
+    posted: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        table = request.url.path.rsplit("/", 1)[-1]
+        if request.method == "GET" and table == "beers":
+            if "volume_ml" in request.url.params.get("select", ""):
+                return httpx.Response(
+                    400, json={"message": "column beers.volume_ml does not exist"}
+                )
+            return httpx.Response(200, json=[])
+        if request.method == "POST" and table == "beers":
+            posted.extend(json.loads(request.content))
+            return httpx.Response(201, json=[])
+        if request.method == "GET" and table == "reviews":
+            return httpx.Response(200, json=[])
+        if request.method == "POST" and table == "reviews":
+            return httpx.Response(201, json=[])
+        raise AssertionError(f"Unexpected request: {request.method} {request.url}")
+
+    client = httpx.Client(
+        base_url="https://example.supabase.co/rest/v1/",
+        transport=httpx.MockTransport(handler),
+    )
+    review = ParsedReview(
+        source="winestyle.ru",
+        author="Аноним",
+        text="Отзыв",
+        source_url="https://example.test/beer",
+        beer_name="Новый сорт",
+        style="стаут",
+        volume_ml=500,
+    )
+    with SupabaseReviewSink(
+        "https://example.supabase.co", "test-service-key", client=client
+    ) as sink:
+        sink.upsert([review])
+    client.close()
+
+    assert len(posted) == 1
+    assert "volume_ml" not in posted[0]
+    assert posted[0]["style"] == "стаут"
+
+
 def test_supabase_sink_leaves_unmatched_article_without_beer():
     request_tables: list[str] = []
 

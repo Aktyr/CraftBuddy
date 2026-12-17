@@ -118,6 +118,29 @@ class PostgrestClient:
             )
             raise_for_status(response, table)
 
+    def patch_rows(
+        self,
+        table: str,
+        rows: list[dict[str, Any]],
+        *,
+        key: str = "id",
+    ) -> None:
+        """Точечно обновляет строки по первичному ключу: только переданные поля."""
+        for row in rows:
+            row_key = row.get(key)
+            if row_key is None:
+                raise ValueError(f"В строке для {table} нет ключа {key}.")
+            payload = {name: value for name, value in row.items() if name != key}
+            if not payload:
+                continue
+            response = self._client.patch(
+                table,
+                params={key: f"eq.{row_key}"},
+                json=payload,
+                headers={"Prefer": "return=minimal"},
+            )
+            raise_for_status(response, table)
+
     def ping(self, table: str = "beers") -> None:
         """Проверяет доступ к базе и создаёт активность для Free-плана."""
         self.get_rows(table, params={"select": "id", "limit": "1"})

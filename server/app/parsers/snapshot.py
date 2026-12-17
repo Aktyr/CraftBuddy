@@ -1,8 +1,15 @@
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from bs4 import BeautifulSoup
 
 SNAPSHOT_DIR = Path(__file__).parent / "snapshots"
+
+# RSS-снапшоты храним как XML, HTML-источники — как .html.
+_SNAPSHOT_EXT = {
+    "profibeer.ru": ".xml",
+    "beernews.ru": ".xml",
+}
 
 # Сколько карточек оставляем в снапшоте: хватает для демо и тестов,
 # а файл остаётся маленьким и читаемым в диффе
@@ -16,7 +23,8 @@ _WRAPPER = (
 
 
 def snapshot_path(source: str) -> Path:
-    return SNAPSHOT_DIR / f"{source.replace('.', '_')}.html"
+    ext = _SNAPSHOT_EXT.get(source, ".html")
+    return SNAPSHOT_DIR / f"{source.replace('.', '_')}{ext}"
 
 
 def load_snapshot(source: str) -> str:
@@ -24,8 +32,42 @@ def load_snapshot(source: str) -> str:
     return snapshot_path(source).read_text(encoding="utf-8")
 
 
+def _trim_rss(html: str) -> str:
+    """Оставляет в RSS-ленте только первые карточки."""
+    root = ET.fromstring(html)
+    channel = next(
+        (node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "channel"),
+        root,
+    )
+    items = [child for child in channel if child.tag.rsplit("}", 1)[-1] == "item"]
+    for extra in items[MAX_CARDS:]:
+        channel.remove(extra)
+    return ET.tostring(root, encoding="unicode")
+
+
+def _trim_otzovik(html: str) -> str:
+    """Страница товара «Отзовика»: заголовок, canonical и пара отзывов."""
+    soup = BeautifulSoup(html, "html.parser")
+    canonical = soup.select_one('link[rel="canonical"]')
+    title_el = soup.select_one("h1")
+    reviews = soup.select('[itemprop="review"]')[:MAX_REVIEWS_PER_CARD]
+    parts = []
+    if canonical is not None:
+        parts.append(str(canonical))
+    if title_el is not None:
+        parts.append(str(title_el))
+    parts.extend(str(review) for review in reviews)
+    return _WRAPPER.format(title="Otzovik — отзывы о пиве", body="\n".join(parts))
+
+
 def trim(source: str, html: str) -> str:
     """Вырезает из живой страницы только карточки — без меню, скриптов и цен."""
+    if source in _SNAPSHOT_EXT and _SNAPSHOT_EXT[source] == ".xml":
+        return _trim_rss(html)
+
+    if source == "otzovik.com":
+        return _trim_otzovik(html)
+
     soup = BeautifulSoup(html, "html.parser")
 
     if source == "pivo.by":

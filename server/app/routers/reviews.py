@@ -34,7 +34,7 @@ def list_reviews(
     отдельный запрос за каждым отзывом.
     """
     stmt = (
-        select(BeerReview, Beer.name)
+        select(BeerReview, Beer.name, Beer.brewery, Beer.style)
         .outerjoin(Beer, Beer.id == BeerReview.beer_id)
         .order_by(
             BeerReview.published_at.is_(None),
@@ -60,9 +60,13 @@ def list_reviews(
 
     return [
         ReviewOut.model_validate(review).model_copy(
-            update={"beer_name": beer_name}
+            update={
+                "beer_name": beer_name,
+                "brewery": brewery or None,
+                "style": style or None,
+            }
         )
-        for review, beer_name in db.execute(stmt)
+        for review, beer_name, brewery, style in db.execute(stmt)
     ]
 
 
@@ -94,12 +98,14 @@ def review_beers(
         select(
             Beer.id,
             Beer.name,
+            Beer.brewery,
+            Beer.style,
             func.count(BeerReview.id),
             func.avg(BeerReview.rating),
             last_published,
         )
         .join(Beer, Beer.id == BeerReview.beer_id)
-        .group_by(Beer.id, Beer.name)
+        .group_by(Beer.id, Beer.name, Beer.brewery, Beer.style)
         .order_by(last_published.is_(None), last_published.desc(), Beer.name)
         .limit(limit)
     )
@@ -110,11 +116,19 @@ def review_beers(
         BeerReviewsOut(
             beer_id=beer_id,
             beer_name=beer_name,
+            brewery=brewery or None,
+            style=style or None,
             review_count=review_count,
             avg_rating=float(avg_rating) if avg_rating is not None else None,
             last_published_at=last_published_at,
         )
-        for beer_id, beer_name, review_count, avg_rating, last_published_at in (
-            db.execute(stmt)
-        )
+        for (
+            beer_id,
+            beer_name,
+            brewery,
+            style,
+            review_count,
+            avg_rating,
+            last_published_at,
+        ) in db.execute(stmt)
     ]

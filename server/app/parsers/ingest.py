@@ -5,13 +5,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Beer, BeerReview, new_id
-from . import pivo, winestyle
+from . import beernews, otzovik, pivo, profibeer, winestyle
 from .base import ParsedReview
 from .snapshot import load_snapshot, save_snapshot
 
 ADAPTERS = {
     pivo.SOURCE: pivo,
     winestyle.SOURCE: winestyle,
+    otzovik.SOURCE: otzovik,
+    profibeer.SOURCE: profibeer,
+    beernews.SOURCE: beernews,
 }
 
 # Сайты отдают полную страницу только браузерному клиенту:
@@ -25,23 +28,32 @@ HEADERS = {
 }
 
 
-def fetch(source: str) -> str:
-    """Тянет живую страницу источника. Ошибки сети пробрасываются вызывающему."""
-    adapter = ADAPTERS[source]
-    response = httpx.get(adapter.LIST_URL, headers=HEADERS, timeout=30, follow_redirects=True)
+def fetch_url(url: str) -> str:
+    """Тянет живую страницу по адресу. Ошибки сети пробрасываются вызывающему."""
+    response = httpx.get(url, headers=HEADERS, timeout=30, follow_redirects=True)
     response.raise_for_status()
     return response.text
 
 
+def fetch(source: str) -> str:
+    """Тянет главную страницу источника (листинг, категорию или RSS)."""
+    return fetch_url(ADAPTERS[source].LIST_URL)
+
+
 def collect(source: str, *, live: bool = False, refresh: bool = False) -> list[ParsedReview]:
     """Возвращает отзывы источника: из сети или из коммитимого снапшота."""
+    adapter = ADAPTERS[source]
     if live:
+        # Источники вроде winestyle и otzovik обходят несколько страниц:
+        # у них есть собственный сборщик, которому передаётся загрузчик.
+        collect_live = getattr(adapter, "collect_live", None)
+        if collect_live is not None:
+            return collect_live(fetch_url, refresh=refresh)
         html = fetch(source)
         if refresh:
             save_snapshot(source, html)
-    else:
-        html = load_snapshot(source)
-    return ADAPTERS[source].parse(html)
+        return adapter.parse(html)
+    return adapter.parse(load_snapshot(source))
 
 
 def _resolve_beer(db: Session, item: ParsedReview) -> str | None:
@@ -59,11 +71,26 @@ def _resolve_beer(db: Session, item: ParsedReview) -> str | None:
             source=item.source,
             source_url=item.beer_url or item.source_url,
             image_url=item.image_url or "",
+            brewery=item.brewery or "",
+            style=item.style or "",
+            abv=item.abv if item.abv is not None else 0,
+            volume_ml=item.volume_ml,
         )
         db.add(beer)
         db.flush()
-    elif item.image_url and not beer.image_url:
+        return beer.id
+
+    # Пустые поля дополняем, но никогда не затираем уже известные значения.
+    if item.image_url and not beer.image_url:
         beer.image_url = item.image_url
+    if item.brewery and not beer.brewery:
+        beer.brewery = item.brewery
+    if item.style and not beer.style:
+        beer.style = item.style
+    if item.abv is not None and not beer.abv:
+        beer.abv = item.abv
+    if item.volume_ml is not None and not beer.volume_ml:
+        beer.volume_ml = item.volume_ml
 
     return beer.id
 

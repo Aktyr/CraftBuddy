@@ -41,12 +41,18 @@ const SEARCH_DEBOUNCE = 350;
 const SOURCES: { key: string | null; label: string }[] = [
   { key: null, label: "Все" },
   { key: "winestyle.ru", label: "Отзывы покупателей" },
+  { key: "otzovik.com", label: "Отзывы Otzovik" },
   { key: "pivo.by", label: "Обзоры Pivo.by" },
+  { key: "profibeer.ru", label: "Новости Profibeer" },
+  { key: "beernews.ru", label: "Новости BeerNews" },
 ];
 
 const SOURCE_LABELS: Record<string, string> = {
   "winestyle.ru": "Winestyle",
+  "otzovik.com": "Otzovik",
   "pivo.by": "Pivo.by",
+  "profibeer.ru": "Profibeer",
+  "beernews.ru": "BeerNews",
 };
 
 const PREVIEW_LENGTH = 220;

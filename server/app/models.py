@@ -93,6 +93,8 @@ class Beer(Base):
     brewery: Mapped[str] = mapped_column(String(200), default="")
     style: Mapped[str] = mapped_column(String(100), default="")
     abv: Mapped[float] = mapped_column(Float, default=0)
+    # Объём бутылки в миллилитрах со страницы товара; для старых сортов пусто.
+    volume_ml: Mapped[int | None] = mapped_column(Integer)
     ibu: Mapped[float | None] = mapped_column(Float)
     rating: Mapped[float | None] = mapped_column(Float)
     rating_count: Mapped[int] = mapped_column(Integer, default=0)

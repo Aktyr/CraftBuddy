@@ -60,32 +60,62 @@ def _same_review(existing: dict[str, Any], desired: dict[str, Any]) -> bool:
     )
 
 
+_BEER_COLUMNS = (
+    "id,name,source,brewery,style,abv,source_url,image_url"
+)
+_BEER_COLUMNS_WITH_VOLUME = f"{_BEER_COLUMNS},volume_ml"
+
+
 class SupabaseReviewSink(PostgrestClient):
     """Публикация каталога пива и отзывов в Supabase."""
 
-    def _load_beer_catalog(self) -> dict[tuple[str, str], str]:
-        catalog: dict[tuple[str, str], str] = {}
+    def _load_beer_catalog(
+        self,
+    ) -> dict[tuple[str, str], dict[str, Any]]:
+        catalog: dict[tuple[str, str], dict[str, Any]] = {}
+        rows = self._fetch_beers(_BEER_COLUMNS_WITH_VOLUME)
+        if rows is None:
+            self._volume_supported = False
+            rows = self._fetch_beers(_BEER_COLUMNS)
+            if rows is None:
+                rows = []
+        else:
+            self._volume_supported = True
+
+        for row in rows:
+            if (
+                isinstance(row.get("id"), str)
+                and isinstance(row.get("name"), str)
+                and isinstance(row.get("source"), str)
+            ):
+                catalog.setdefault(
+                    _beer_key(row["source"], row["name"]), row
+                )
+        return catalog
+
+    def _fetch_beers(self, select: str) -> list[dict[str, Any]] | None:
+        """Читает каталог; ``None`` — если колонки объёма ещё нет в схеме."""
+        collected: list[dict[str, Any]] = []
         for offset in range(0, 100_000, _PAGE_SIZE):
-            rows = self.get_rows(
-                "beers",
-                params={
-                    "select": "id,name,source",
-                    "order": "id.asc",
-                    "limit": str(_PAGE_SIZE),
-                    "offset": str(offset),
-                },
-            )
-            for row in rows:
-                if (
-                    isinstance(row.get("id"), str)
-                    and isinstance(row.get("name"), str)
-                    and isinstance(row.get("source"), str)
-                ):
-                    catalog.setdefault(
-                        _beer_key(row["source"], row["name"]), row["id"]
-                    )
+            try:
+                rows = self.get_rows(
+                    "beers",
+                    params={
+                        "select": select,
+                        "order": "id.asc",
+                        "limit": str(_PAGE_SIZE),
+                        "offset": str(offset),
+                    },
+                )
+            except RuntimeError as exc:
+                # Миграция с beers.volume_ml могла ещё не применяться:
+                # PostgREST отвечает 400 на неизвестную колонку в select.
+                if "volume_ml" in select and "HTTP 400" in str(exc):
+                    return None
+                raise
+            collected.extend(rows)
             if len(rows) < _PAGE_SIZE:
-                return catalog
+                return collected
         raise RuntimeError("Каталог Supabase превышает лимит безопасной загрузки.")
 
     def _resolve_beers(
@@ -99,32 +129,69 @@ class SupabaseReviewSink(PostgrestClient):
 
         catalog = self._load_beer_catalog()
         pending: dict[tuple[str, str], dict[str, Any]] = {}
+        patches: list[dict[str, Any]] = []
+
         for item in named_items:
             name = item.beer_name.strip()
             key = _beer_key(item.source, name)
-            if key in catalog or key in pending:
+            desired: dict[str, Any] = {}
+            if item.brewery:
+                desired["brewery"] = item.brewery.strip()
+            if item.style:
+                desired["style"] = item.style.strip()
+            if item.abv is not None:
+                desired["abv"] = item.abv
+            if item.volume_ml is not None and getattr(
+                self, "_volume_supported", False
+            ):
+                desired["volume_ml"] = item.volume_ml
+            if item.image_url:
+                desired["image_url"] = item.image_url
+            url = item.beer_url or item.source_url
+            if url:
+                desired["source_url"] = url
+
+            existing = catalog.get(key)
+            if existing is None:
+                beer_id = str(
+                    uuid.uuid5(
+                        uuid.NAMESPACE_URL,
+                        f"craftbuddy:{item.source}:{name.casefold()}",
+                    )
+                )
+                row: dict[str, Any] = {
+                    "id": beer_id,
+                    "name": name,
+                    "brewery": "",
+                    "style": "",
+                    "source": item.source,
+                    "source_url": url or "",
+                    "image_url": "",
+                }
+                row.update(desired)
+                pending[key] = row
+                catalog[key] = row
                 continue
 
-            beer_id = str(
-                uuid.uuid5(
-                    uuid.NAMESPACE_URL,
-                    f"craftbuddy:{item.source}:{name.casefold()}",
-                )
-            )
-            pending[key] = {
-                "id": beer_id,
-                "name": name,
-                "brewery": "",
-                "style": "",
-                "source": item.source,
-                "source_url": item.beer_url or item.source_url,
-                "image_url": item.image_url or "",
-            }
-            catalog[key] = beer_id
+            # Заполняем только пустые поля: уже известные данные не затираем
+            # более бедной страницей листинга.
+            updates: dict[str, Any] = {}
+            for field, value in desired.items():
+                current = existing.get(field)
+                if field == "abv":
+                    if current is None and value is not None:
+                        updates[field] = value
+                elif value and (current is None or current == ""):
+                    updates[field] = value
+            if updates:
+                existing.update(updates)
+                patches.append({"id": existing["id"], **updates})
 
         if pending:
             self.post_rows("beers", list(pending.values()))
-        return catalog
+        if patches:
+            self.patch_rows("beers", patches)
+        return {key: row["id"] for key, row in catalog.items()}
 
     def _load_existing_reviews(
         self, items: list[ParsedReview]

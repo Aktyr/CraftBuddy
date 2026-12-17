@@ -1,0 +1,51 @@
+<rss xmlns:ns0="http://www.w3.org/2005/Atom" version="2.0">
+  <channel>
+    <pubDate>Thu, 17 Dec 2026 03:30:14 +0300</pubDate>
+    <generator>HostCMS</generator>
+    <title>Profibeer — это деловой портал о пиве, людях, которые его варят и продают, и законах, по которым живет отрасль.</title>
+    <description>Изменения законодательства, комментарии экспертов, аналитика пивного и алкогольного рынков, юридические консультации, зарубежный опыт и кое-что ещё.</description>
+    <link>https://profibeer.ru</link>
+    <image>
+      <url>http://profibeer.ru/templates/template1/images/logo.png</url>
+      <title>Profibeer — это деловой портал о пиве, людях, которые его варят и продают, и законах, по которым живет отрасль.</title>
+      <link>https://profibeer.ru</link>
+    </image>
+    <ns0:link href="https://profibeer.ru/rss/general/" rel="self" type="application/rss+xml" />
+    <item>
+      <copyright>Материал подготовлен порталом Profibeer</copyright>
+      <pubDate>Wed, 16 Dec 2026 11:22:55 +0300</pubDate>
+      <title>Вступление в силу ТР об алкоголе перенесли на 1 июля 2027 года</title>
+      <description>Срок вступления в силу технического регламента Евразийского экономического союза «О безопасности алкогольной продукции» (ТР ЕАЭС 047/2018) перенесли на полгода.</description>
+      <guid>https://profibeer.ru/law/vstuplenie-v-silu-tr-ob-alkogole-perenesli-na-1-iyulya-2027-goda/</guid>
+      <link>https://profibeer.ru/law/vstuplenie-v-silu-tr-ob-alkogole-perenesli-na-1-iyulya-2027-goda/</link>
+      <enclosure url="https://profibeer.ru/upload/information_system_45/6/2/5/item_62523/item_62523.png" type="image/png" length="620837" />
+    </item>
+    <item>
+      <copyright>Материал подготовлен порталом Profibeer</copyright>
+      <pubDate>Wed, 16 Dec 2026 11:09:53 +0300</pubDate>
+      <title>РАТК: за 11 месяцев продажи сидра выросли на 24%</title>
+      <description>Росалкогольтабакконтроль подвел итоги продаж алкоголя в России в январе-ноябре 2026 года. По данным регулятора, продажи пива в январе-ноябре выросли на 3,9%, до 581,8 млн декалитров, пивных напитков — на 2,3%, до 90,3 млн декалитров.</description>
+      <guid>https://profibeer.ru/sidr-puare-medovuxa/ratk-za-11-mesyaczev-prodazhi-sidra-vyrosli-na-24/</guid>
+      <link>https://profibeer.ru/sidr-puare-medovuxa/ratk-za-11-mesyaczev-prodazhi-sidra-vyrosli-na-24/</link>
+      <enclosure url="https://profibeer.ru/upload/information_system_138/6/2/5/item_62522/item_62522.png" type="image/png" length="581661" />
+    </item>
+    <item>
+      <copyright>Материал подготовлен порталом Profibeer</copyright>
+      <pubDate>Wed, 16 Dec 2026 11:06:03 +0300</pubDate>
+      <title>В Екатеринбурге планируют запретить продажу алкоголя в барах около школ и больниц</title>
+      <description>Мэрия Екатеринбурга намерена ограничить розничную продажу алкоголя в точках общественного питания, которые расположены возле школ и больниц. Члены специальной комиссии при департаменте потребительского рынка и услуг одобрили соответствующий проект постановления мэрии.</description>
+      <guid>https://profibeer.ru/law/v-ekaterinburge-planiruyut-zapretit-prodazhu-alkogolya-v-barax-okolo-shkol-i-bolnicz/</guid>
+      <link>https://profibeer.ru/law/v-ekaterinburge-planiruyut-zapretit-prodazhu-alkogolya-v-barax-okolo-shkol-i-bolnicz/</link>
+      <enclosure url="https://profibeer.ru/upload/information_system_45/6/2/5/item_62521/item_62521.png" type="image/png" length="617726" />
+    </item>
+    <item>
+      <copyright>Материал подготовлен порталом Profibeer</copyright>
+      <pubDate>Wed, 16 Dec 2026 10:57:00 +0300</pubDate>
+      <title>Исследование: разрешение родителей попробовать алкоголь формирует у детей позитивное отношение к нему</title>
+      <description>Некоторые родители считают, что ребенку не повредит (и даже будет полезно)  попробовать немного алкоголя в безопасной обстановке. Однако, как показало новое исследование, проведённое в США, такая практика повышает риск того, что в подростковом возрасте ребёнок начнёт пить без разрешения родителей.</description>
+      <guid>https://profibeer.ru/temperance/issledovanie-razreshenie-roditelej-poprobovat-alkogol-formiruet-u-detej-pozitivnoe-otnoshenie-k-nemu/</guid>
+      <link>https://profibeer.ru/temperance/issledovanie-razreshenie-roditelej-poprobovat-alkogol-formiruet-u-detej-pozitivnoe-otnoshenie-k-nemu/</link>
+      <enclosure url="https://profibeer.ru/upload/information_system_73/6/2/5/item_62520/item_62520.png" type="image/png" length="564829" />
+    </item>
+    </channel>
+</rss>

@@ -67,6 +67,7 @@ class BeerOut(ApiModel):
     brewery: str
     style: str
     abv: float
+    volume_ml: int | None = None
     ibu: float | None
     rating: float | None
     rating_count: int
@@ -80,6 +81,8 @@ class ReviewOut(ApiModel):
     beer_id: str | None
     # Название сорта из каталога: у журнальных обзоров его нет
     beer_name: str | None = None
+    brewery: str | None = None
+    style: str | None = None
     source: str
     author: str
     rating: float | None
@@ -100,6 +103,8 @@ class BeerReviewsOut(ApiModel):
 
     beer_id: str
     beer_name: str
+    brewery: str | None = None
+    style: str | None = None
     review_count: int
     avg_rating: float | None
     last_published_at: int | None

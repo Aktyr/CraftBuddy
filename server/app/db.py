@@ -81,6 +81,9 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "return_url": "VARCHAR(500)",
         "mode": "VARCHAR(10) DEFAULT 'vk'",
     },
+    "beers": {
+        "volume_ml": "INTEGER",
+    },
 }
 
 
