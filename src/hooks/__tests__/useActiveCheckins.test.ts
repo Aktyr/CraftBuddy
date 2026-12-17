@@ -1,9 +1,10 @@
-jest.mock("@react-native-async-storage/async-storage", () =>
-  require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
-);
-
 import { useAppStore } from "../../store/useAppStore";
 import { Checkin } from "../../types";
+
+jest.mock("@react-native-async-storage/async-storage", () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);
 
 function getActiveCheckins(): Checkin[] {
   const { checkins, lastBacReset } = useAppStore.getState();

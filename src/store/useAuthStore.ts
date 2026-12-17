@@ -4,7 +4,6 @@ import { Platform } from "react-native";
 import { create } from "zustand";
 import {
   ApiError,
-  ApiUser,
   AuthMode,
   authReturnUrl,
   clearTokens,

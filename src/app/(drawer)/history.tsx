@@ -30,19 +30,6 @@ import { colors } from "../../lib/theme";
 import { useAppStore } from "../../store/useAppStore";
 import { BeerType, Checkin } from "../../types";
 
-interface RepeatRouteParams {
-  scannedName: string;
-  scannedBrewery?: string;
-  scannedType: BeerType;
-  scannedBarcode?: string;
-  scannedAbv: string;
-  scannedVolume: string;
-  scannedGlass: string;
-  scannedTasteTags: string;
-  returnTo?: string;
-  _scanKey: string;
-}
-
 interface GroupedCheckin {
   id: string;
   beerName: string;
@@ -290,7 +277,7 @@ export default function HistoryScreen() {
         </View>
       );
     },
-    [blocked, repeatCheckin],
+    [blocked, editCheckin, repeatCheckin],
   );
 
   if (!profile) return null;
