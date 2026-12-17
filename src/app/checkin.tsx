@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import BeerOffers from "../components/BeerOffers";
+import BeerTypeBadge from "../components/BeerTypeBadge";
 import TasteChips from "../components/TasteChips";
 import { useActiveCheckins } from "../hooks/useActiveCheckins";
 import { useNow } from "../hooks/useNow";
@@ -398,35 +399,46 @@ export default function CheckinScreen() {
               )}
             </View>
           </View>
-          <Text style={styles.label}>Тип пива</Text>
+          <View style={styles.typeHeader}>
+            <Text style={[styles.label, styles.typeLabel]}>Тип пива</Text>
+            <BeerTypeBadge type={beerType} size="md" />
+          </View>
           <View style={styles.row}>
-            {BEER_TYPES.map((t) => (
-              <Pressable
-                key={t}
-                style={[
-                  styles.chip,
-                  beerType === t && styles.chipActive,
-                  isRepeatMode && styles.chipDisabled,
-                ]}
-                onPress={() => !isRepeatMode && setBeerType(t)}
-                disabled={isRepeatMode}
-              >
-                <View
+            {BEER_TYPES.map((t) => {
+              const active = beerType === t;
+              const accent = getBeerAccent(t);
+              return (
+                <Pressable
+                  key={t}
                   style={[
-                    styles.colorDot,
-                    { backgroundColor: getBeerAccent(t) },
+                    styles.chip,
+                    active && styles.chipActive,
+                    active && {
+                      borderColor: accent,
+                      backgroundColor: `${accent}1F`,
+                    },
+                    isRepeatMode && styles.chipDisabled,
                   ]}
-                />
-                <Text
-                  style={[
-                    styles.chipText,
-                    beerType === t && styles.chipTextActive,
-                  ]}
+                  onPress={() => !isRepeatMode && setBeerType(t)}
+                  disabled={isRepeatMode}
+                  accessibilityRole="radio"
+                  accessibilityLabel={TYPE_LABELS[t]}
+                  accessibilityState={{ selected: active }}
                 >
-                  {TYPE_LABELS[t]}
-                </Text>
-              </Pressable>
-            ))}
+                  <View
+                    style={[styles.colorDot, { backgroundColor: accent }]}
+                  />
+                  <Text
+                    style={[
+                      styles.chipText,
+                      active && styles.chipTextActive,
+                    ]}
+                  >
+                    {TYPE_LABELS[t]}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
           <Text style={styles.label}>
             Оценка <Text style={styles.required}>*</Text>
@@ -551,6 +563,15 @@ const styles = StyleSheet.create({
     color: colors.dangerText,
     fontWeight: "600",
   },
+  typeHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 16,
+    marginBottom: 8,
+    gap: 8,
+  },
+  typeLabel: { marginTop: 0, marginBottom: 0 },
   row: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   stars: { flexDirection: "row", gap: 6 },
   star: { fontSize: 36, color: colors.inactive },
@@ -560,13 +581,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    minWidth: 80,
   },
   chipActive: {
     borderColor: colors.primary,

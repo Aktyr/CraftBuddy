@@ -28,6 +28,8 @@ export const colors = {
   beerIpa: "#D97706",
   beerWheat: "#FCD34D",
   beerStout: "#1C1108",
+  beerMead: "#B45309",
+  beerDrink: "#EA580C",
   // Палитра цветов пива (градиенты)
   beerColors: {
     light: { top: "#FCD34D", bottom: "#F59E0B" },
@@ -35,6 +37,8 @@ export const colors = {
     ipa: { top: "#F59E0B", bottom: "#D97706" },
     dark: { top: "#78350F", bottom: "#3F2410" },
     stout: { top: "#3F2410", bottom: "#1C1108" },
+    mead: { top: "#FDE68A", bottom: "#B45309" },
+    beer_drink: { top: "#FDBA74", bottom: "#EA580C" },
   },
   // Прочее
   inactive: "#E5E7EB",

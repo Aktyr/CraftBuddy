@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../../components/AppHeader";
+import BeerTypeBadge from "../../components/BeerTypeBadge";
 import BreweryBadge from "../../components/BreweryBadge";
 import ReviewsFilterModal from "../../components/ReviewsFilterModal";
 import {
@@ -297,7 +298,12 @@ export default function ReviewsScreen() {
                 {sourceLabel(item.source)} · {item.author}
                 {date ? ` · ${date}` : ""}
               </Text>
-              <BreweryBadge brewery={item.brewery} />
+              <View style={styles.badges}>
+                <BreweryBadge brewery={item.brewery} />
+                <View style={styles.typeBadge}>
+                  <BeerTypeBadge style={item.style} />
+                </View>
+              </View>
             </View>
             {item.rating !== null && (
               <View
@@ -378,7 +384,12 @@ export default function ReviewsScreen() {
                 {pluralReviews(item.reviewCount)}
                 {lastSeen ? ` · последний ${lastSeen}` : ""}
               </Text>
-              <BreweryBadge brewery={item.brewery} />
+              <View style={styles.badges}>
+                <BreweryBadge brewery={item.brewery} />
+                <View style={styles.typeBadge}>
+                  <BeerTypeBadge style={item.style} />
+                </View>
+              </View>
             </View>
             {item.avgRating !== null && (
               <View
@@ -701,6 +712,8 @@ const styles = StyleSheet.create({
   heading: { flex: 1, paddingRight: 8 },
   title: { fontSize: 16, fontWeight: "bold", color: colors.textPrimary },
   meta: { fontSize: 12, color: colors.textMuted, marginTop: 3 },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" },
+  typeBadge: { marginTop: 4 },
   ratingBadge: {
     backgroundColor: colors.primarySoft,
     borderRadius: 10,

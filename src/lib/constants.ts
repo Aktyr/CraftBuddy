@@ -21,6 +21,8 @@ export const BEER_TYPES: BeerType[] = [
   "ipa",
   "dark",
   "stout",
+  "mead",
+  "beer_drink",
 ];
 
 export const TYPE_LABELS: Record<BeerType, string> = {
@@ -29,6 +31,8 @@ export const TYPE_LABELS: Record<BeerType, string> = {
   ipa: "IPA",
   dark: "Тёмное",
   stout: "Стаут",
+  mead: "Медовуха",
+  beer_drink: "Пивной напиток",
 };
 
 export const GLASSES: { id: GlassId; label: string; emoji: string }[] = [

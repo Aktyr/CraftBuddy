@@ -198,5 +198,21 @@
     "abv": 7.5,
     "type": "ipa",
     "brewery": "DryHop"
+  },
+  {
+    "id": "b26",
+    "barcode": "4600000000260",
+    "name": "Медовуха классическая",
+    "abv": 5.0,
+    "type": "mead",
+    "brewery": "Мёд и Хмель"
+  },
+  {
+    "id": "b27",
+    "barcode": "4600000000277",
+    "name": "Пивной напиток вишнёвый",
+    "abv": 4.2,
+    "type": "beer_drink",
+    "brewery": "Craft Lab"
   }
 ]

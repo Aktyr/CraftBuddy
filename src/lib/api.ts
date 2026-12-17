@@ -417,6 +417,8 @@ export interface ApiReview {
   beerName: string | null;
   /** Пивоварня из каталога; у журнальных обзоров и старых кэшей отсутствует */
   brewery?: string | null;
+  /** Стиль сорта из каталога; у журнальных обзоров и старых кэшей отсутствует */
+  style?: string | null;
   source: string;
   author: string;
   rating: number | null;
@@ -462,6 +464,7 @@ export interface ApiBeerReviews {
   beerId: string;
   beerName: string;
   brewery?: string | null;
+  style?: string | null;
   reviewCount: number;
   avgRating: number | null;
   lastPublishedAt: number | null;

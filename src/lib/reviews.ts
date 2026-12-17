@@ -49,6 +49,9 @@ function isReview(item: unknown): item is ApiReview {
     (value.brewery === undefined ||
       value.brewery === null ||
       typeof value.brewery === "string") &&
+    (value.style === undefined ||
+      value.style === null ||
+      typeof value.style === "string") &&
     (typeof value.rating === "number" || value.rating === null) &&
     (typeof value.publishedAt === "number" || value.publishedAt === null)
   );
@@ -249,6 +252,7 @@ function groupReviews(
       beerId: string;
       beerName: string;
       brewery: string | null;
+      style: string | null;
       count: number;
       ratingSum: number;
       ratedCount: number;
@@ -276,6 +280,7 @@ function groupReviews(
       beerId: review.beerId,
       beerName: review.beerName,
       brewery: review.brewery?.trim() || null,
+      style: review.style?.trim() || null,
       count: 0,
       ratingSum: 0,
       ratedCount: 0,
@@ -284,6 +289,9 @@ function groupReviews(
 
     if (!group.brewery && review.brewery?.trim()) {
       group.brewery = review.brewery.trim();
+    }
+    if (!group.style && review.style?.trim()) {
+      group.style = review.style.trim();
     }
     group.count += 1;
     if (review.rating !== null) {
@@ -321,6 +329,7 @@ function groupReviews(
       beerId: group.beerId,
       beerName: group.beerName,
       brewery: group.brewery,
+      style: group.style,
       reviewCount: group.count,
       avgRating:
         group.ratedCount > 0 ? group.ratingSum / group.ratedCount : null,

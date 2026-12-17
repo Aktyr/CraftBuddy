@@ -22,5 +22,9 @@ export function getBeerAccent(type: BeerType): string {
       return colors.beerDark;
     case "stout":
       return colors.beerStout;
+    case "mead":
+      return colors.beerMead;
+    case "beer_drink":
+      return colors.beerDrink;
   }
 }

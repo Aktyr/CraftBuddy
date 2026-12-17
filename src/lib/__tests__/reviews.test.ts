@@ -29,6 +29,7 @@ const REVIEWS: ApiReview[] = [
     beerId: "beer-a",
     beerName: "Leffe Blonde",
     brewery: "Zeta Brew",
+    style: "blonde",
     source: "winestyle.ru",
     author: "Анна",
     rating: 5,
@@ -41,6 +42,7 @@ const REVIEWS: ApiReview[] = [
     beerId: "beer-a",
     beerName: "Leffe Blonde",
     brewery: "Zeta Brew",
+    style: "blonde",
     source: "winestyle.ru",
     author: "Игорь",
     rating: 4,
@@ -64,6 +66,7 @@ const REVIEWS: ApiReview[] = [
     beerId: "beer-b",
     beerName: "Petrus Red",
     brewery: "Alpha Brew",
+    style: "red ale",
     source: "winestyle.ru",
     author: "Мария",
     rating: 4,
@@ -87,6 +90,7 @@ const REVIEWS: ApiReview[] = [
     beerId: "beer-b",
     beerName: "Petrus Red",
     brewery: "Alpha Brew",
+    style: "red ale",
     source: "winestyle.ru",
     author: "Пётр",
     rating: 5,
@@ -192,6 +196,7 @@ describe("лента отзывов", () => {
     const leffe = groups.find((group) => group.beerId === "beer-a");
     expect(leffe?.reviewCount).toBe(2);
     expect(leffe?.brewery).toBe("Zeta Brew");
+    expect(leffe?.style).toBe("blonde");
     expect(leffe?.avgRating).toBe(4.5);
     expect(leffe?.lastPublishedAt).toBe(
       Date.parse("2026-12-10T00:00:00.000Z"),

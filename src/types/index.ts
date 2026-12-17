@@ -1,7 +1,14 @@
 import type { CompanionSkin } from "../lib/companionVisual";
 
 export type Gender = "male" | "female";
-export type BeerType = "light" | "dark" | "ipa" | "wheat" | "stout";
+export type BeerType =
+  | "light"
+  | "dark"
+  | "ipa"
+  | "wheat"
+  | "stout"
+  | "mead"
+  | "beer_drink";
 export type CompanionState =
   | "idle"
   | "happy"

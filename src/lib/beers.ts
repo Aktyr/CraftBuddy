@@ -37,58 +37,163 @@ export function findBeerByBarcode(barcode: string): BeerRecord | null {
 }
 
 const STYLE_TYPE_MAP: Record<string, BeerType> = {
+  // Канонические коды каталога Supabase
   light: "light",
+  dark: "dark",
+  ipa: "ipa",
+  wheat: "wheat",
+  stout: "stout",
+  mead: "mead",
+  "beer drink": "beer_drink",
+  // Английские названия стилей
   lager: "light",
   pilsner: "light",
+  pils: "light",
+  helles: "light",
+  hell: "light",
   "pale ale": "light",
   blonde: "light",
-  wheat: "wheat",
+  ale: "light",
   weizen: "wheat",
   witbier: "wheat",
-  ipa: "ipa",
+  hefeweizen: "wheat",
   "india pale ale": "ipa",
   neipa: "ipa",
   "double ipa": "ipa",
-  dark: "dark",
   porter: "dark",
   dunkel: "dark",
-  stout: "stout",
+  schwarzbier: "stout",
   "imperial stout": "stout",
+  "red ale": "dark",
+  dipa: "ipa",
+  // Русские стили winestyle.ru и «Отзовика»
+  светлое: "light",
+  лагер: "light",
+  пильзнер: "light",
+  пильсен: "light",
+  "пейл эль": "light",
+  блонд: "light",
+  пшеничное: "wheat",
+  вайцен: "wheat",
+  витбир: "wheat",
+  "индия пейл эль": "ipa",
+  ипа: "ipa",
+  тёмное: "dark",
+  темное: "dark",
+  портер: "dark",
+  дункель: "dark",
+  красное: "dark",
+  "красный эль": "dark",
+  стаут: "stout",
+  медовуха: "mead",
+  "пивной напиток": "beer_drink",
 };
 
 /**
  * Приводит стиль из каталога Supabase к типу пива приложения.
+ * Понимает канонические коды, английские и русские названия стилей.
  * Неизвестный или пустой стиль возвращает `undefined`.
  */
 export function mapStyleToBeerType(
   style: string | null | undefined,
 ): BeerType | undefined {
-  const normalized = style?.trim().toLowerCase().replace(/[_-]+/g, " ");
-  if (!normalized) return undefined;
+  const raw = style?.trim().toLowerCase();
+  if (!raw) return undefined;
+
+  const normalized = raw
+    .replace(/ё/g, "е")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
   const exact = STYLE_TYPE_MAP[normalized];
   if (exact) return exact;
 
-  if (normalized.includes("stout")) return "stout";
-  if (normalized.includes("ipa")) return "ipa";
+  // Новые категории проверяем раньше общих слов «эль» и «пиво»: иначе
+  // «пивной напиток» или «медовуха» уйдут в светлое пиво.
   if (
-    normalized.includes("wheat") ||
+    normalized.includes("медовух") ||
+    normalized.includes("medovukha") ||
+    /\bmead\b/.test(normalized)
+  ) {
+    return "mead";
+  }
+  if (
+    normalized.includes("пивной напиток") ||
+    normalized.includes("пивного напитка") ||
+    normalized.includes("beer drink") ||
+    normalized.includes("beer_drink") ||
+    normalized.includes("beerdrink")
+  ) {
+    return "beer_drink";
+  }
+  if (normalized.includes("медовое") || normalized.includes("медовый")) {
+    // «Медовое» пиво — это светлый сорт с мёдом, а не медовуха.
+    return "light";
+  }
+
+  if (normalized.includes("стаут") || normalized.includes("stout")) {
+    return "stout";
+  }
+  if (
+    normalized.includes("ipa") ||
+    normalized.includes("ипа") ||
+    normalized.includes("india pale")
+  ) {
+    return "ipa";
+  }
+  if (
+    normalized.includes("пшенич") ||
+    normalized.includes("вайцен") ||
     normalized.includes("weizen") ||
-    normalized.includes("wit")
+    normalized.includes("witbier") ||
+    normalized.includes("витбир") ||
+    normalized.includes("lambic") ||
+    normalized.includes("ламбик") ||
+    normalized.includes("gose") ||
+    normalized.includes("гозе")
   ) {
     return "wheat";
   }
   if (
+    normalized.includes("портер") ||
     normalized.includes("porter") ||
+    normalized.includes("темн") ||
     normalized.includes("dark") ||
-    normalized.includes("dunkel")
+    normalized.includes("dunkel") ||
+    normalized.includes("дункель") ||
+    normalized.includes("шварц") ||
+    normalized.includes("schwarz") ||
+    normalized.includes("красн") ||
+    normalized.includes("red ale") ||
+    normalized.includes("brun") ||
+    normalized.includes("brown") ||
+    normalized.includes("квадрюпель") ||
+    normalized.includes("quadrupel") ||
+    normalized.includes("дюббель") ||
+    normalized.includes("dubbel")
   ) {
     return "dark";
   }
   if (
+    normalized.includes("светл") ||
     normalized.includes("lager") ||
+    normalized.includes("лагер") ||
     normalized.includes("pilsner") ||
-    normalized.includes("light")
+    normalized.includes("pils") ||
+    normalized.includes("пильз") ||
+    normalized.includes("пильс") ||
+    normalized.includes("light") ||
+    normalized.includes("blonde") ||
+    normalized.includes("блонд") ||
+    normalized.includes("pale ale") ||
+    normalized.includes("пейл эль") ||
+    normalized.includes("hell") ||
+    normalized.includes("хелл") ||
+    normalized.includes("vienna") ||
+    normalized.includes("венск") ||
+    normalized.includes("эль") ||
+    normalized.includes("ale")
   ) {
     return "light";
   }
