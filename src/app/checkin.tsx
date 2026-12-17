@@ -511,21 +511,23 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 16,
   },
+  // Подпись лимита лежит поверх поля и не меняет его высоту. Правый отступ
+  // резервирует под неё место, чтобы длинный текст не наезжал на подпись.
   inputWithCounter: {
-    paddingBottom: 20,
+    paddingRight: 60,
   },
   inputWithLimit: {
-    paddingBottom: 22,
+    paddingRight: 72,
   },
   inputLimitWrap: {
     position: "absolute",
-    right: 10,
-    bottom: 5,
+    right: 9,
+    bottom: 4,
     alignItems: "flex-end",
   },
   inputLimit: {
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 10,
+    lineHeight: 12,
     color: colors.textMuted,
   },
   inputLimitError: {
