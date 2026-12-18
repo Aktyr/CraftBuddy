@@ -1,0 +1,3 @@
+barcode,name,brewery,style,abv,volume_ml,source,source_url,image_url
+4600000000015,Хмельный светлый,Пивоварня Пример,Светлый лагер,4.8,500,manual,https://example.test/hazy-ipa,
+4600000000022,Тёмный стаут,Пивоварня Пример,Стаут,5.6,500,manual,https://example.test/stout,

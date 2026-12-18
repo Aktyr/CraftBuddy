@@ -106,13 +106,19 @@ class PostgrestClient:
             raise ValueError(f"Supabase вернул неверный формат для {table}.")
         return rows
 
-    def post_rows(self, table: str, rows: list[dict[str, Any]]) -> None:
-        """Вставляет или обновляет строки по первичному ключу ``id``."""
+    def post_rows(
+        self,
+        table: str,
+        rows: list[dict[str, Any]],
+        *,
+        on_conflict: str = "id",
+    ) -> None:
+        """Вставляет или обновляет строки по указанному первичному ключу."""
         for offset in range(0, len(rows), BATCH_SIZE):
             batch = rows[offset : offset + BATCH_SIZE]
             response = self._client.post(
                 table,
-                params={"on_conflict": "id"},
+                params={"on_conflict": on_conflict},
                 json=batch,
                 headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
             )
