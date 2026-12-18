@@ -3,7 +3,7 @@ import * as Crypto from "expo-crypto";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import { isAdult, parseBirthday } from "./age";
 import {
   AuthRedirect,
@@ -17,6 +17,18 @@ const AUTHORIZE_URL = "https://id.vk.ru/authorize";
 const TOKEN_URL = "https://id.vk.ru/oauth2/auth";
 const USER_INFO_URL = "https://id.vk.ru/oauth2/user_info";
 const PKCE_KEY = "craftbuddy-vk-pkce";
+
+/**
+ * Deep link подтверждения входа в приложении VK (Android).
+ *
+ * Это тот же адрес, который открывает официальный VK ID SDK: приложение VK
+ * показывает экран подтверждения и возвращает код на redirect_uri. Если VK
+ * не установлен или ссылку некому обработать, открываем страницу VK ID в
+ * браузере — вход всё равно завершится.
+ */
+const VK_APP_AUTH_URL = "com.vkontakte.android://vkcexternalauth-codeflow";
+/** Сколько ждём возврата из VK, прежде чем считать вход отменённым. */
+const VK_APP_AUTH_TIMEOUT_MS = 180_000;
 
 /** Статическая страница GitHub Pages: VK возвращает код только на HTTPS. */
 const DEFAULT_REDIRECT_URI =
@@ -172,6 +184,122 @@ export function buildAuthorizeUrl(params: {
     .join("&");
 
   return `${AUTHORIZE_URL}?${query}`;
+}
+
+/** Собирает deep link подтверждения входа в приложении VK. */
+export function buildVkAppAuthUrl(params: {
+  clientId: string;
+  redirectUri: string;
+  state: string;
+  challenge: string;
+}): string {
+  const query = [
+    ["app_id", params.clientId],
+    ["response_type", "code"],
+    ["redirect_uri", params.redirectUri],
+    // VK ID SDK передаёт метод в нижнем регистре; VK ждёт именно его.
+    ["code_challenge_method", "sha256"],
+    ["code_challenge", params.challenge],
+    ["state", params.state],
+    ["uuid", params.state],
+    ["lang_id", "0"],
+  ]
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join("&");
+
+  return `${VK_APP_AUTH_URL}?${query}`;
+}
+
+/** Проверяет, что глубокий переход — это возврат входа в наше приложение. */
+export function isAuthRedirect(
+  url: string | null | undefined,
+  returnUrl: string,
+): boolean {
+  if (!url) return false;
+
+  const prefix = returnUrl.split("?")[0].replace(/\/+$/, "");
+  const clean = url.split("#")[0];
+  const rest = clean.slice(prefix.length);
+  if (
+    !clean.startsWith(prefix) ||
+    (rest && !rest.startsWith("?") && !rest.startsWith("/"))
+  ) {
+    return false;
+  }
+  return /[?&](?:code|error|ticket)=/.test(clean);
+}
+
+/** VK не установлен или deep link некому обработать — нужен запасной путь. */
+class VkAppOpenError extends Error {
+  constructor() {
+    super("vk_app_open_failed");
+    this.name = "VkAppOpenError";
+  }
+}
+
+/**
+ * Открывает VK и ждёт возврата в приложение через callback-страницу.
+ *
+ * Если пользователь вернулся из VK без кода, считаем вход отменённым, но
+ * даём deep link короткую фору: при возврате события приходят почти
+ * одновременно.
+ */
+function redirectViaVkApp(appUrl: string, returnUrl: string): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    let settled = false;
+    let sawBackground = false;
+    let graceTimer: ReturnType<typeof setTimeout> | null = null;
+    let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
+    let urlSub: { remove: () => void } | null = null;
+    let appStateSub: { remove: () => void } | null = null;
+
+    const cleanup = () => {
+      urlSub?.remove();
+      appStateSub?.remove();
+      if (graceTimer) clearTimeout(graceTimer);
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+    };
+    const finish = (url: string) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(url);
+    };
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(error);
+    };
+
+    urlSub = Linking.addEventListener("url", ({ url }) => {
+      if (isAuthRedirect(url, returnUrl)) finish(url);
+    });
+    appStateSub = AppState.addEventListener("change", (state) => {
+      if (state === "background") {
+        sawBackground = true;
+        if (graceTimer) {
+          clearTimeout(graceTimer);
+          graceTimer = null;
+        }
+        return;
+      }
+      if (state === "active" && sawBackground) {
+        if (graceTimer) clearTimeout(graceTimer);
+        graceTimer = setTimeout(
+          () => fail(new VkAuthError("cancelled")),
+          800,
+        );
+      }
+    });
+
+    timeoutTimer = setTimeout(
+      () => fail(new VkAuthError("cancelled")),
+      VK_APP_AUTH_TIMEOUT_MS,
+    );
+
+    Linking.openURL(appUrl).catch(() => fail(new VkAppOpenError()));
+  });
 }
 
 /** Адрес, на который статическая страница вернёт пользователя в приложение. */
@@ -375,19 +503,42 @@ export async function startVkAuth(): Promise<AuthUser> {
     JSON.stringify({ state, verifier, redirectUri }),
   );
 
-  const result = await WebBrowser.openAuthSessionAsync(
-    buildAuthorizeUrl({
-      clientId,
-      redirectUri,
-      state,
-      challenge: toBase64Url(challengeBytes),
-    }),
-    returnUrl,
-  );
+  const challenge = toBase64Url(challengeBytes);
+  let resultUrl: string | null = null;
 
-  if (result.type !== "success") throw new VkAuthError("cancelled");
+  if (Platform.OS === "android") {
+    try {
+      resultUrl = await redirectViaVkApp(
+        buildVkAppAuthUrl({
+          clientId,
+          redirectUri,
+          state,
+          challenge,
+        }),
+        returnUrl,
+      );
+    } catch (error) {
+      // VK не установлен — открываем VK ID в браузере, как раньше.
+      if (!(error instanceof VkAppOpenError)) throw error;
+    }
+  }
 
-  const redirect: AuthRedirect = parseAuthRedirect(result.url);
+  if (!resultUrl) {
+    const result = await WebBrowser.openAuthSessionAsync(
+      buildAuthorizeUrl({
+        clientId,
+        redirectUri,
+        state,
+        challenge,
+      }),
+      returnUrl,
+    );
+
+    if (result.type !== "success") throw new VkAuthError("cancelled");
+    resultUrl = result.url;
+  }
+
+  const redirect: AuthRedirect = parseAuthRedirect(resultUrl);
   if (redirect.error) throw new VkAuthError("vk_unavailable", redirect.error);
   if (!redirect.code) throw new VkAuthError("vk_unavailable");
 

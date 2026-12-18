@@ -31,8 +31,10 @@ jest.mock("expo-constants", () => ({
 /* eslint-disable import/first -- моки должны объявляться до импорта модуля */
 import {
   buildAuthorizeUrl,
+  buildVkAppAuthUrl,
   decodeState,
   encodeState,
+  isAuthRedirect,
   parseUserInfo,
 } from "../vkLocal";
 
@@ -71,6 +73,55 @@ describe("buildAuthorizeUrl", () => {
     expect(url).toContain("client_id=123");
     expect(url).toContain("code_challenge_method=S256");
     expect(url).toContain("scope=vkid.personal_info");
+  });
+});
+
+describe("buildVkAppAuthUrl", () => {
+  it("собирает deep link подтверждения в приложении VK", () => {
+    const url = buildVkAppAuthUrl({
+      clientId: "123",
+      redirectUri: "https://example.com/cb",
+      state: "state-1",
+      challenge: "challenge-1",
+    });
+
+    expect(url.startsWith("com.vkontakte.android://vkcexternalauth-codeflow?")).toBe(
+      true,
+    );
+    expect(url).toContain("app_id=123");
+    expect(url).toContain("response_type=code");
+    expect(url).toContain("code_challenge_method=sha256");
+    expect(url).toContain("code_challenge=challenge-1");
+    expect(url).toContain("redirect_uri=https%3A%2F%2Fexample.com%2Fcb");
+    expect(url).toContain("state=state-1");
+    expect(url).toContain("uuid=state-1");
+  });
+});
+
+describe("isAuthRedirect", () => {
+  it("узнаёт возврат с кодом или ошибкой по адресу приложения", () => {
+    expect(
+      isAuthRedirect(
+        "craftbuddy://auth/vk?code=abc&state=s",
+        "craftbuddy://auth/vk",
+      ),
+    ).toBe(true);
+    expect(
+      isAuthRedirect(
+        "exp://192.168.1.65:8081/--/auth/vk?error=access_denied",
+        "exp://192.168.1.65:8081/--/auth/vk",
+      ),
+    ).toBe(true);
+  });
+
+  it("не принимает чужие ссылки и возврат без результата", () => {
+    expect(
+      isAuthRedirect("craftbuddy://auth/vk?state=s", "craftbuddy://auth/vk"),
+    ).toBe(false);
+    expect(
+      isAuthRedirect("craftbuddy://other?code=abc", "craftbuddy://auth/vk"),
+    ).toBe(false);
+    expect(isAuthRedirect(null, "craftbuddy://auth/vk")).toBe(false);
   });
 });
 

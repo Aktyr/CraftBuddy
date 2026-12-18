@@ -76,6 +76,13 @@ export default function LoginScreen() {
                 : "После проверки приложение работает офлайн, история хранится на устройстве"}
             </Text>
           </View>
+          <View style={styles.point}>
+            <Text style={styles.pointMark}>•</Text>
+            <Text style={styles.pointText}>
+              На Android подтверждение откроется в приложении VK, если оно
+              установлено; иначе — на странице VK ID в браузере
+            </Text>
+          </View>
         </View>
 
         {error ? (
