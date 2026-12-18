@@ -1,4 +1,8 @@
-import { fetchAllReviewPages, mapSupabaseReview } from "../supabase";
+import {
+  fetchAllReviewPages,
+  mapSupabaseOffer,
+  mapSupabaseReview,
+} from "../supabase";
 import type { SupabaseReviewRow } from "../supabase";
 
 function makeRow(index: number): SupabaseReviewRow {
@@ -67,6 +71,26 @@ describe("Supabase review mapping", () => {
 });
 
 describe("Supabase review pagination", () => {
+  it("приводит вложенный магазин предложения к одному объекту", () => {
+    const base = {
+      id: "offer-1",
+      beer_id: "beer-1",
+      currency: "RUB",
+      volume_ml: 500,
+      url: null,
+      in_stock: true,
+      updated_at: "2026-12-18T10:00:00.000Z",
+    };
+    const store = { id: "store-1", name: "Лавка", type: "online" };
+
+    expect(mapSupabaseOffer({ ...base, price: 189, stores: [store] })).toEqual(
+      { ...base, price: 189, stores: store },
+    );
+    expect(
+      mapSupabaseOffer({ ...base, price: "249.90", stores: [] }).stores,
+    ).toBeNull();
+  });
+
   it("останавливается на неполной странице и склеивает все отзывы", async () => {
     const all = Array.from({ length: 150 }, (_, i) => makeRow(i));
     const calls: [number, number][] = [];

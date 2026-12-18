@@ -2,6 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Linking,
   Pressable,
@@ -34,7 +35,18 @@ import {
   fetchReviews,
   getReviewDataNotice,
 } from "../../lib/reviews";
+import {
+  formatOfferPrice,
+  offerLinkUrl,
+  offerStoreName,
+  summarizeOffersByBeer,
+  type BeerOfferSummary,
+} from "../../lib/offers";
 import type { ReviewSortMode } from "../../lib/reviews";
+import {
+  fetchSupabaseOffersForBeers,
+  isSupabaseConfigured,
+} from "../../lib/supabase";
 import { colors } from "../../lib/theme";
 
 type ViewMode = "list" | "beers";
@@ -68,12 +80,21 @@ const PREVIEW_LENGTH = 220;
 
 /** Русское склонение: 1 отзыв, 2 отзыва, 5 отзывов. */
 function pluralReviews(count: number): string {
+  return pluralRu(count, "отзыв", "отзыва", "отзывов");
+}
+
+function pluralRu(
+  count: number,
+  one: string,
+  few: string,
+  many: string,
+): string {
   const mod10 = count % 10;
   const mod100 = count % 100;
-  let word = "отзывов";
-  if (mod10 === 1 && mod100 !== 11) word = "отзыв";
+  let word = many;
+  if (mod10 === 1 && mod100 !== 11) word = one;
   else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
-    word = "отзыва";
+    word = few;
   }
   return `${count} ${word}`;
 }
@@ -116,6 +137,46 @@ function reviewDate(timestamp: number | null): string | null {
   });
 }
 
+/** Строка цены в карточке отзыва или сорта: «от 189 ₽ · Лавка ↗». */
+function OfferPriceLine({ summary }: { summary: BeerOfferSummary }) {
+  const { cheapest, count } = summary;
+  const url = offerLinkUrl(cheapest);
+  const label =
+    `от ${formatOfferPrice(cheapest)} · ${offerStoreName(cheapest)}` +
+    (count > 1
+      ? ` · ${pluralRu(count, "магазин", "магазина", "магазинов")}`
+      : "");
+  const content = (
+    <Text style={styles.offerPrice}>
+      {label}
+      {url ? " ↗" : ""}
+    </Text>
+  );
+
+  if (!url) return <View style={styles.offerLine}>{content}</View>;
+
+  return (
+    <Pressable
+      onPress={() => {
+        void Linking.openURL(url).catch((error: unknown) => {
+          Alert.alert(
+            "Не удалось открыть магазин",
+            error instanceof Error
+              ? error.message
+              : "Проверьте ссылку и подключение к интернету.",
+          );
+        });
+      }}
+      hitSlop={6}
+      accessibilityRole="link"
+      accessibilityLabel={`Купить дешевле: ${label}`}
+      style={styles.offerLine}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
 export default function ReviewsScreen() {
   const insets = useSafeAreaInsets();
   const [view, setView] = useState<ViewMode>("list");
@@ -148,6 +209,12 @@ export default function ReviewsScreen() {
   >({});
   const [expandingBeer, setExpandingBeer] = useState<string | null>(null);
 
+  // Самое дешёвое предложение по каждому сорту для карточек отзывов
+  const [offerSummaries, setOfferSummaries] = useState<
+    Record<string, BeerOfferSummary>
+  >({});
+  const requestedOfferBeers = useRef<Set<string>>(new Set());
+
   // Не фильтруем на каждую букву: пересчёт снапшота идёт после паузы
   useEffect(() => {
     const timer = setTimeout(
@@ -157,8 +224,43 @@ export default function ReviewsScreen() {
     return () => clearTimeout(timer);
   }, [query]);
 
+  /** Догружает цены для показанных сортов; при ошибке просто не показывает их. */
+  const ensureOffers = useCallback(
+    async (beerIds: (string | null | undefined)[], force = false) => {
+      if (!isSupabaseConfigured) return;
+      if (force) requestedOfferBeers.current.clear();
+
+      const missing = [
+        ...new Set(
+          beerIds.filter(
+            (id): id is string => typeof id === "string" && id.length > 0,
+          ),
+        ),
+      ].filter((id) => !requestedOfferBeers.current.has(id));
+      if (missing.length === 0) return;
+
+      missing.forEach((id) => requestedOfferBeers.current.add(id));
+      try {
+        const offers = await fetchSupabaseOffersForBeers(missing);
+        const summaries = summarizeOffersByBeer(offers);
+        setOfferSummaries((current) => {
+          const next = { ...current };
+          for (const id of missing) delete next[id];
+          return { ...next, ...summaries };
+        });
+      } catch (error) {
+        missing.forEach((id) => requestedOfferBeers.current.delete(id));
+        console.warn("Не удалось загрузить цены для отзывов:", error);
+      }
+    },
+    [],
+  );
+
   const loadList = useCallback(
-    async (offset: number, forceRefresh = false) => {
+    async (
+      offset: number,
+      forceRefresh = false,
+    ): Promise<ApiReview[]> => {
       const data = await fetchReviews(
         {
           source: source ?? undefined,
@@ -174,20 +276,25 @@ export default function ReviewsScreen() {
       setReviews((current) => (offset === 0 ? data : [...current, ...data]));
       setHasMore(data.length === PAGE_SIZE);
       setMoreError(null);
+      return data;
     },
     [source, debouncedQuery, sort, minRating, maxRating],
   );
 
   const loadGroups = useCallback(
-    async (forceRefresh = false) => {
-      setGroups(
-        await fetchReviewGroups(debouncedQuery || undefined, forceRefresh, {
+    async (forceRefresh = false): Promise<ApiBeerReviews[]> => {
+      const data = await fetchReviewGroups(
+        debouncedQuery || undefined,
+        forceRefresh,
+        {
           sort,
           minRating,
           maxRating,
           source: source ?? undefined,
-        }),
+        },
       );
+      setGroups(data);
+      return data;
     },
     [debouncedQuery, sort, minRating, maxRating, source],
   );
@@ -202,9 +309,17 @@ export default function ReviewsScreen() {
 
       try {
         if (view === "beers") {
-          await loadGroups(mode === "refresh");
+          const nextGroups = await loadGroups(mode === "refresh");
+          void ensureOffers(
+            nextGroups.map((group) => group.beerId),
+            mode === "refresh",
+          );
         } else {
-          await loadList(0, mode === "refresh");
+          const nextReviews = await loadList(0, mode === "refresh");
+          void ensureOffers(
+            nextReviews.map((review) => review.beerId),
+            mode === "refresh",
+          );
         }
         setDataNotice(getReviewDataNotice());
         setError(null);
@@ -220,7 +335,7 @@ export default function ReviewsScreen() {
         setRefreshing(false);
       }
     },
-    [view, loadGroups, loadList],
+    [view, loadGroups, loadList, ensureOffers],
   );
 
   const loadStats = useCallback(async () => {
@@ -248,7 +363,8 @@ export default function ReviewsScreen() {
     if (loadingMore || !hasMore) return;
     setLoadingMore(true);
     try {
-      await loadList(reviews.length);
+      const nextReviews = await loadList(reviews.length);
+      void ensureOffers(nextReviews.map((review) => review.beerId));
     } catch (failure) {
       setMoreError(
         failure instanceof Error ? failure.message : "Не удалось догрузить",
@@ -256,7 +372,7 @@ export default function ReviewsScreen() {
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, hasMore, loadList, reviews.length]);
+  }, [loadingMore, hasMore, loadList, ensureOffers, reviews.length]);
 
   const toggleExpanded = useCallback((id: string) => {
     setExpanded((current) => ({ ...current, [id]: !current[id] }));
@@ -312,6 +428,9 @@ export default function ReviewsScreen() {
       const styleSource = item.style?.trim() || item.beerName;
       const beerType = mapStyleToBeerType(styleSource);
       const hasBadges = !!brewery || !!beerType;
+      const offerSummary = item.beerId
+        ? offerSummaries[item.beerId]
+        : undefined;
 
       return (
         <View style={styles.card}>
@@ -334,6 +453,7 @@ export default function ReviewsScreen() {
                   )}
                 </View>
               )}
+              {offerSummary && <OfferPriceLine summary={offerSummary} />}
             </View>
             {item.rating !== null && (
               <View
@@ -379,7 +499,7 @@ export default function ReviewsScreen() {
         </View>
       );
     },
-    [expanded, toggleExpanded],
+    [expanded, toggleExpanded, offerSummaries],
   );
 
   const renderGroup = useCallback(
@@ -392,6 +512,7 @@ export default function ReviewsScreen() {
       const styleSource = item.style?.trim() || item.beerName;
       const beerType = mapStyleToBeerType(styleSource);
       const hasBadges = !!brewery || !!beerType;
+      const offerSummary = offerSummaries[item.beerId];
 
       return (
         <View style={styles.groupCard}>
@@ -429,6 +550,7 @@ export default function ReviewsScreen() {
                   )}
                 </View>
               )}
+              {offerSummary && <OfferPriceLine summary={offerSummary} />}
             </View>
             {item.avgRating !== null && (
               <View
@@ -476,7 +598,7 @@ export default function ReviewsScreen() {
         </View>
       );
     },
-    [openBeer, beerReviews, expandingBeer, toggleBeer],
+    [openBeer, beerReviews, expandingBeer, toggleBeer, offerSummaries],
   );
 
   const isBeerView = view === "beers";
@@ -760,6 +882,8 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, color: colors.textMuted, marginTop: 3 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" },
   typeBadge: { marginTop: 4 },
+  offerLine: { marginTop: 6, alignSelf: "flex-start" },
+  offerPrice: { fontSize: 13, fontWeight: "700", color: colors.primaryDark },
   ratingBadge: {
     backgroundColor: colors.primarySoft,
     borderRadius: 10,

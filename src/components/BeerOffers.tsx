@@ -10,6 +10,14 @@ import {
   View,
 } from "react-native";
 import {
+  offerLinkUrl,
+  offerStoreName,
+  formatOfferPrice as formatPrice,
+  formatOfferUpdatedAt as formatUpdatedAt,
+  isBeerOffer,
+  sortOffersByPrice,
+} from "../lib/offers";
+import {
   fetchSupabaseOffers,
   findSupabaseBeerByBarcode,
   isSupabaseConfigured,
@@ -29,25 +37,6 @@ interface StoredOffers {
   offers: SupabaseOffer[];
 }
 
-function isOffer(value: unknown): value is SupabaseOffer {
-  if (typeof value !== "object" || value === null) return false;
-  const offer = value as Record<string, unknown>;
-  return (
-    typeof offer.id === "string" &&
-    typeof offer.beer_id === "string" &&
-    typeof offer.price === "number" &&
-    typeof offer.currency === "string" &&
-    (typeof offer.volume_ml === "number" || offer.volume_ml === null) &&
-    (typeof offer.url === "string" || offer.url === null) &&
-    typeof offer.in_stock === "boolean" &&
-    typeof offer.updated_at === "string" &&
-    (offer.stores === null ||
-      (typeof offer.stores === "object" &&
-        typeof (offer.stores as Record<string, unknown>).id === "string" &&
-        typeof (offer.stores as Record<string, unknown>).name === "string"))
-  );
-}
-
 async function loadCachedOffers(barcode: string): Promise<StoredOffers | null> {
   try {
     const raw = await AsyncStorage.getItem(`craftbuddy-offers-v1:${barcode}`);
@@ -60,25 +49,18 @@ async function loadCachedOffers(barcode: string): Promise<StoredOffers | null> {
       typeof parsed.fetchedAt !== "number" ||
       !("offers" in parsed) ||
       !Array.isArray(parsed.offers) ||
-      !parsed.offers.every(isOffer)
+      !parsed.offers.every(isBeerOffer)
     ) {
       throw new Error("Сохранённый кэш цен имеет неверный формат.");
     }
-    return { fetchedAt: parsed.fetchedAt, offers: parsed.offers };
+    return {
+      fetchedAt: parsed.fetchedAt,
+      offers: sortOffersByPrice(parsed.offers),
+    };
   } catch (error) {
     console.warn("Не удалось прочитать кэш цен:", error);
     return null;
   }
-}
-
-function formatPrice(offer: SupabaseOffer): string {
-  return `${offer.price.toLocaleString("ru-RU")} ${offer.currency}`;
-}
-
-function formatUpdatedAt(value: string): string {
-  const timestamp = Date.parse(value);
-  if (!Number.isFinite(timestamp)) return "дата неизвестна";
-  return new Date(timestamp).toLocaleDateString("ru-RU");
 }
 
 export default function BeerOffers({ barcode }: { barcode?: string }) {
@@ -147,6 +129,9 @@ export default function BeerOffers({ barcode }: { barcode?: string }) {
   if (!barcode || !isSupabaseConfigured) return null;
   const state =
     result.barcode === barcode ? result.state : { status: "loading" as const };
+  const offers =
+    state.status === "loaded" ? sortOffersByPrice(state.offers) : [];
+  const cheapest = offers[0] ?? null;
 
   return (
     <View style={styles.container}>
@@ -171,7 +156,7 @@ export default function BeerOffers({ barcode }: { barcode?: string }) {
             <Text style={styles.retry}>Повторить</Text>
           </Pressable>
         </View>
-      ) : state.offers.length === 0 ? (
+      ) : offers.length === 0 || !cheapest ? (
         <>
           {state.warning && (
             <Text style={styles.warning}>{state.warning}</Text>
@@ -184,18 +169,16 @@ export default function BeerOffers({ barcode }: { barcode?: string }) {
             <Text style={styles.warning}>{state.warning}</Text>
           )}
           <Text style={styles.cheapest}>
-            Дешевле всего: {formatPrice(state.offers[0])}
-            {state.offers[0].stores?.name
-              ? ` · ${state.offers[0].stores.name}`
-              : ""}
+            Дешевле всего: {formatPrice(cheapest)}
+            {cheapest.stores?.name ? ` · ${offerStoreName(cheapest)}` : ""}
           </Text>
-          {state.offers.map((offer) => {
-            const storeUrl = offer.url ?? offer.stores?.url;
+          {offers.map((offer) => {
+            const storeUrl = offerLinkUrl(offer);
             return (
               <View key={offer.id} style={styles.offer}>
                 <View style={styles.offerInfo}>
                   <Text style={styles.storeName}>
-                    {offer.stores?.name ?? "Магазин"}
+                    {offerStoreName(offer)}
                     {offer.stores?.city ? ` · ${offer.stores.city}` : ""}
                   </Text>
                   <Text style={styles.offerMeta}>
@@ -218,7 +201,7 @@ export default function BeerOffers({ barcode }: { barcode?: string }) {
                         });
                       }}
                       accessibilityRole="link"
-                      accessibilityLabel={`Открыть магазин ${offer.stores?.name ?? ""}`}
+                      accessibilityLabel={`Открыть магазин ${offerStoreName(offer)}`}
                     >
                       <Text style={styles.link}>Открыть ↗</Text>
                     </Pressable>

@@ -1,5 +1,13 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import type { ApiReview } from "./api";
+import {
+  isBeerOffer,
+  sortOffersByPrice,
+  type BeerOffer,
+  type OfferStore,
+} from "./offers";
+
+export type SupabaseOffer = BeerOffer;
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
@@ -39,22 +47,34 @@ export interface SupabaseBeer {
   updated_at: string;
 }
 
-export interface SupabaseOffer {
+interface SupabaseOfferRow {
   id: string;
   beer_id: string;
-  price: number;
+  price: number | string;
   currency: string;
   volume_ml: number | null;
   url: string | null;
   in_stock: boolean;
   updated_at: string;
-  stores: {
-    id: string;
-    name: string;
-    type: string;
-    url: string | null;
-    city: string | null;
-  } | null;
+  stores: OfferStore | OfferStore[] | null;
+}
+
+export function mapSupabaseOffer(row: SupabaseOfferRow): BeerOffer {
+  const store = Array.isArray(row.stores)
+    ? (row.stores[0] ?? null)
+    : row.stores;
+
+  return {
+    id: row.id,
+    beer_id: row.beer_id,
+    price: Number(row.price),
+    currency: row.currency,
+    volume_ml: row.volume_ml,
+    url: row.url,
+    in_stock: row.in_stock,
+    updated_at: row.updated_at,
+    stores: store ? { ...store } : null,
+  };
 }
 
 export interface SupabaseReviewRow {
@@ -192,11 +212,52 @@ export async function fetchSupabaseReviews(): Promise<ApiReview[]> {
   });
 }
 
+const OFFER_REQUEST_TIMEOUT_MS = 10_000;
+const OFFER_BEER_CHUNK = 20;
+
+async function fetchSupabaseOfferChunk(
+  beerIds: string[],
+): Promise<BeerOffer[]> {
+  if (!supabase) return [];
+
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(),
+    OFFER_REQUEST_TIMEOUT_MS,
+  );
+
+  try {
+    const { data, error } = await supabase
+      .from("offers")
+      .select(
+        "id,beer_id,price,currency,volume_ml,url,in_stock,updated_at,stores(id,name,type,url,city)",
+      )
+      .in("beer_id", beerIds)
+      .eq("in_stock", true)
+      .order("price", { ascending: true })
+      .limit(500)
+      .abortSignal(controller.signal);
+
+    if (error) throw error;
+    return ((data ?? []) as SupabaseOfferRow[])
+      .map(mapSupabaseOffer)
+      .filter(isBeerOffer);
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(
+        `Supabase не ответил за ${OFFER_REQUEST_TIMEOUT_MS / 1000} с.`,
+      );
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function fetchSupabaseOffers(
   beerId: string,
 ): Promise<SupabaseOffer[]> {
   if (!supabase) return [];
-
   const { data, error } = await supabase
     .from("offers")
     .select(
@@ -207,8 +268,30 @@ export async function fetchSupabaseOffers(
     .order("price", { ascending: true });
 
   if (error) throw error;
-  return (data ?? []).map((offer) => ({
-    ...offer,
-    stores: Array.isArray(offer.stores) ? (offer.stores[0] ?? null) : offer.stores,
-  })) as unknown as SupabaseOffer[];
+  return sortOffersByPrice(
+    ((data ?? []) as SupabaseOfferRow[])
+      .map(mapSupabaseOffer)
+      .filter(isBeerOffer),
+  );
+}
+
+/**
+ * Цены для карточек отзывов: один запрос на пачку сортов, чтобы не делать
+ * отдельный запрос на каждый отзыв. Возвращает все предложения в наличии,
+ * отсортированные по цене.
+ */
+export async function fetchSupabaseOffersForBeers(
+  beerIds: string[],
+): Promise<SupabaseOffer[]> {
+  if (!supabase) return [];
+
+  const unique = [...new Set(beerIds.filter(Boolean))];
+  if (unique.length === 0) return [];
+
+  const offers: SupabaseOffer[] = [];
+  for (let offset = 0; offset < unique.length; offset += OFFER_BEER_CHUNK) {
+    const batch = unique.slice(offset, offset + OFFER_BEER_CHUNK);
+    offers.push(...(await fetchSupabaseOfferChunk(batch)));
+  }
+  return sortOffersByPrice(offers);
 }
