@@ -1,15 +1,26 @@
-import {
-  findBeerByBarcode,
-  inferBreweryFromName,
-  mapStyleToBeerType,
-} from "../beers";
+import { BEERS, findBeerByBarcode, inferBreweryFromName, mapStyleToBeerType } from "../beers";
 
 describe("каталог пива", () => {
   it("находит пиво по штрихкоду", () => {
-    expect(findBeerByBarcode("4600000000017")?.name).toBe("Hazy IPA");
+    expect(findBeerByBarcode("4600000000015")?.name).toBe("Hazy IPA");
     expect(findBeerByBarcode("0000000000000")).toBeNull();
-    expect(findBeerByBarcode("4600000000260")?.type).toBe("mead");
-    expect(findBeerByBarcode("4600000000277")?.type).toBe("beer_drink");
+    expect(findBeerByBarcode("4600000000268")?.type).toBe("mead");
+    expect(findBeerByBarcode("4600000000275")?.type).toBe("beer_drink");
+  });
+
+  it("все демо-штрихкоды имеют корректную контрольную цифру EAN-13", () => {
+    // Камера (ML Kit / Vision) отбрасывает EAN-13 с неверной контрольной
+    // цифрой, поэтому печатный лист для защиты должен совпадать с каталогом.
+    for (const beer of BEERS) {
+      const digits = beer.barcode.split("").map(Number);
+      const sum = digits
+        .slice(0, 12)
+        .reduce((acc, digit, index) => acc + digit * (index % 2 ? 3 : 1), 0);
+      expect({ name: beer.name, check: digits[12] }).toEqual({
+        name: beer.name,
+        check: (10 - (sum % 10)) % 10,
+      });
+    }
   });
 
   it("сопоставляет стили каталога с типами пива", () => {

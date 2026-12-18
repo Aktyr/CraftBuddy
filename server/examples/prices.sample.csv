@@ -1,6 +1,6 @@
 barcode,store,price,volume_ml,url,in_stock,city,store_type
-4600000000017,Пивная лавка,249.90,500,https://example.test/hazy-ipa,true,Москва,offline
-4600000000017,Онлайн-маркет,259.00,,https://example.test/hazy-ipa,true,Москва,online
-4600000000024,Пивная лавка,319.00,500,,true,Москва,offline
-4600000000031,Онлайн-маркет,149.90,,,false,Москва,online
-4600000000048,Онлайн-маркет,189.00,,,true,Санкт-Петербург,online
+4600000000015,Пивная лавка,249.90,500,https://example.test/hazy-ipa,true,Москва,offline
+4600000000015,Онлайн-маркет,259.00,,https://example.test/hazy-ipa,true,Москва,online
+4600000000022,Пивная лавка,319.00,500,,true,Москва,offline
+4600000000039,Онлайн-маркет,149.90,,,false,Москва,online
+4600000000046,Онлайн-маркет,189.00,,,true,Санкт-Петербург,online

@@ -16,7 +16,7 @@ const SOURCE: Checkin = {
   beerType: "ipa",
   tasteTags: ["Цитрус", "Хвойный"],
   timestamp: Date.parse("2026-12-18T10:00:00.000Z"),
-  scannedBarcode: "4600000000017",
+  scannedBarcode: "4600000000015",
 };
 
 describe("параметры повтора чекина", () => {
@@ -28,7 +28,7 @@ describe("параметры повтора чекина", () => {
       scannedName: "Hazy IPA",
       scannedBrewery: "Craft Lab",
       scannedType: "ipa",
-      scannedBarcode: "4600000000017",
+      scannedBarcode: "4600000000015",
       scannedAbv: "6.5",
       scannedVolume: "500",
       scannedTasteTags: JSON.stringify(["Цитрус", "Хвойный"]),

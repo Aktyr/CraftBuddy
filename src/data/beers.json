@@ -1,7 +1,7 @@
 [
   {
     "id": "b01",
-    "barcode": "4600000000017",
+    "barcode": "4600000000015",
     "name": "Hazy IPA",
     "abv": 6.5,
     "type": "ipa",
@@ -9,7 +9,7 @@
   },
   {
     "id": "b02",
-    "barcode": "4600000000024",
+    "barcode": "4600000000022",
     "name": "Stout Imperial",
     "abv": 9.0,
     "type": "stout",
@@ -17,7 +17,7 @@
   },
   {
     "id": "b03",
-    "barcode": "4600000000031",
+    "barcode": "4600000000039",
     "name": "Pilsner Classic",
     "abv": 4.5,
     "type": "light",
@@ -25,7 +25,7 @@
   },
   {
     "id": "b04",
-    "barcode": "4600000000048",
+    "barcode": "4600000000046",
     "name": "Wheat Ale",
     "abv": 5.2,
     "type": "wheat",
@@ -33,7 +33,7 @@
   },
   {
     "id": "b05",
-    "barcode": "4600000000055",
+    "barcode": "4600000000053",
     "name": "Double IPA",
     "abv": 8.5,
     "type": "ipa",
@@ -41,7 +41,7 @@
   },
   {
     "id": "b06",
-    "barcode": "4600000000062",
+    "barcode": "4600000000060",
     "name": "Amber Lager",
     "abv": 5.0,
     "type": "light",
@@ -49,7 +49,7 @@
   },
   {
     "id": "b07",
-    "barcode": "4600000000079",
+    "barcode": "4600000000077",
     "name": "Porter Baltic",
     "abv": 7.2,
     "type": "dark",
@@ -57,7 +57,7 @@
   },
   {
     "id": "b08",
-    "barcode": "4600000000086",
+    "barcode": "4600000000084",
     "name": "Session IPA",
     "abv": 4.3,
     "type": "ipa",
@@ -65,7 +65,7 @@
   },
   {
     "id": "b09",
-    "barcode": "4600000000093",
+    "barcode": "4600000000091",
     "name": "Belgian Wit",
     "abv": 4.8,
     "type": "wheat",
@@ -73,7 +73,7 @@
   },
   {
     "id": "b10",
-    "barcode": "4600000000109",
+    "barcode": "4600000000107",
     "name": "Czech Pilsner",
     "abv": 4.4,
     "type": "light",
@@ -81,7 +81,7 @@
   },
   {
     "id": "b11",
-    "barcode": "4600000000116",
+    "barcode": "4600000000114",
     "name": "Milk Stout",
     "abv": 5.8,
     "type": "stout",
@@ -89,7 +89,7 @@
   },
   {
     "id": "b12",
-    "barcode": "4600000000123",
+    "barcode": "4600000000121",
     "name": "West Coast IPA",
     "abv": 7.0,
     "type": "ipa",
@@ -97,7 +97,7 @@
   },
   {
     "id": "b13",
-    "barcode": "4600000000130",
+    "barcode": "4600000000138",
     "name": "Helles",
     "abv": 4.7,
     "type": "light",
@@ -105,7 +105,7 @@
   },
   {
     "id": "b14",
-    "barcode": "4600000000147",
+    "barcode": "4600000000145",
     "name": "Dunkel",
     "abv": 5.1,
     "type": "dark",
@@ -113,7 +113,7 @@
   },
   {
     "id": "b15",
-    "barcode": "4600000000154",
+    "barcode": "4600000000152",
     "name": "NEIPA Citra",
     "abv": 6.8,
     "type": "ipa",
@@ -121,7 +121,7 @@
   },
   {
     "id": "b16",
-    "barcode": "4600000000161",
+    "barcode": "4600000000169",
     "name": "Berliner Weisse",
     "abv": 3.4,
     "type": "wheat",
@@ -129,7 +129,7 @@
   },
   {
     "id": "b17",
-    "barcode": "4600000000178",
+    "barcode": "4600000000176",
     "name": "Russian Stout",
     "abv": 10.5,
     "type": "stout",
@@ -137,7 +137,7 @@
   },
   {
     "id": "b18",
-    "barcode": "4600000000185",
+    "barcode": "4600000000183",
     "name": "Blonde Ale",
     "abv": 5.0,
     "type": "light",
@@ -145,7 +145,7 @@
   },
   {
     "id": "b19",
-    "barcode": "4600000000192",
+    "barcode": "4600000000190",
     "name": "Black IPA",
     "abv": 7.2,
     "type": "ipa",
@@ -153,7 +153,7 @@
   },
   {
     "id": "b20",
-    "barcode": "4600000000208",
+    "barcode": "4600000000206",
     "name": "Schwarzbier",
     "abv": 4.9,
     "type": "dark",
@@ -161,7 +161,7 @@
   },
   {
     "id": "b21",
-    "barcode": "4600000000215",
+    "barcode": "4600000000213",
     "name": "Hefeweizen",
     "abv": 5.4,
     "type": "wheat",
@@ -169,7 +169,7 @@
   },
   {
     "id": "b22",
-    "barcode": "4600000000222",
+    "barcode": "4600000000220",
     "name": "Vienna Lager",
     "abv": 5.3,
     "type": "light",
@@ -177,7 +177,7 @@
   },
   {
     "id": "b23",
-    "barcode": "4600000000239",
+    "barcode": "4600000000237",
     "name": "Oatmeal Stout",
     "abv": 6.0,
     "type": "stout",
@@ -185,7 +185,7 @@
   },
   {
     "id": "b24",
-    "barcode": "4600000000246",
+    "barcode": "4600000000244",
     "name": "Red Ale",
     "abv": 5.6,
     "type": "dark",
@@ -193,7 +193,7 @@
   },
   {
     "id": "b25",
-    "barcode": "4600000000253",
+    "barcode": "4600000000251",
     "name": "Brut IPA",
     "abv": 7.5,
     "type": "ipa",
@@ -201,7 +201,7 @@
   },
   {
     "id": "b26",
-    "barcode": "4600000000260",
+    "barcode": "4600000000268",
     "name": "Медовуха классическая",
     "abv": 5.0,
     "type": "mead",
@@ -209,7 +209,7 @@
   },
   {
     "id": "b27",
-    "barcode": "4600000000277",
+    "barcode": "4600000000275",
     "name": "Пивной напиток вишнёвый",
     "abv": 4.2,
     "type": "beer_drink",
