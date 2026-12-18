@@ -146,10 +146,13 @@ export function mapStyleToBeerType(
     normalized.includes("пшенич") ||
     normalized.includes("вайцен") ||
     normalized.includes("weizen") ||
+    normalized.includes("weissbier") ||
+    normalized.includes("weisse") ||
     normalized.includes("witbier") ||
     normalized.includes("витбир") ||
     normalized.includes("lambic") ||
     normalized.includes("ламбик") ||
+    normalized.includes("kriek") ||
     normalized.includes("gose") ||
     normalized.includes("гозе")
   ) {
@@ -165,7 +168,8 @@ export function mapStyleToBeerType(
     normalized.includes("шварц") ||
     normalized.includes("schwarz") ||
     normalized.includes("красн") ||
-    normalized.includes("red ale") ||
+    /\bred\b/.test(normalized) ||
+    normalized.includes("amber") ||
     normalized.includes("brun") ||
     normalized.includes("brown") ||
     normalized.includes("квадрюпель") ||
@@ -190,12 +194,50 @@ export function mapStyleToBeerType(
     normalized.includes("пейл эль") ||
     normalized.includes("hell") ||
     normalized.includes("хелл") ||
+    normalized.includes("marzen") ||
+    normalized.includes("märzen") ||
     normalized.includes("vienna") ||
     normalized.includes("венск") ||
+    normalized.includes("tripel") ||
+    normalized.includes("трипель") ||
+    normalized.includes("безалкогольн") ||
+    normalized.includes("non alcoholic") ||
+    normalized.includes("non-alcoholic") ||
+    normalized.includes("alkoholfrei") ||
     normalized.includes("эль") ||
     normalized.includes("ale")
   ) {
     return "light";
   }
   return undefined;
+}
+
+/**
+ * Достаёт название пивоварни/бренда из названия товара winestyle/отзовика,
+ * если в базе поле ещё пустое.
+ *
+ * Названия вида «Jaws Brewery, "Atomnaya Prachechnaya" IPA, 0.5 л» дают
+ * «Jaws Brewery», а «"Хамовники" Венское, ...» — «Хамовники». Для названий
+ * без запятой или начинающихся с общего слова («Пиво светлое, ...») ничего
+ * не выдумываем.
+ */
+export function inferBreweryFromName(
+  name: string | null | undefined,
+): string | undefined {
+  const raw = name?.trim();
+  if (!raw) return undefined;
+
+  const firstSegment = raw.split(",")[0]?.trim() ?? "";
+  const quoted = firstSegment.match(/^[«"„“']([^»"“”']+)[»"“”']/);
+  if (quoted) {
+    const value = quoted[1].trim();
+    return value.length >= 2 && value.length <= 60 ? value : undefined;
+  }
+
+  if (!raw.includes(",")) return undefined;
+  if (/^(пиво|напиток|медовуха|сидр)(?:\s|$)/i.test(firstSegment)) {
+    return undefined;
+  }
+  if (firstSegment.length < 2 || firstSegment.length > 60) return undefined;
+  return firstSegment;
 }

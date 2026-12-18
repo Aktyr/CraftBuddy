@@ -8,7 +8,11 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { ComponentProps, useCallback, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { findBeerByBarcode, mapStyleToBeerType } from "../lib/beers";
+import {
+  findBeerByBarcode,
+  inferBreweryFromName,
+  mapStyleToBeerType,
+} from "../lib/beers";
 import {
   findSupabaseBeerByBarcode,
   isSupabaseConfigured,
@@ -98,9 +102,13 @@ export default function ScannerScreen() {
       const beerAbv = localBeer?.abv ?? supabaseMatch?.beer.abv;
       const beerVolume = supabaseMatch?.volumeMl;
       const beerType =
-        localBeer?.type ?? mapStyleToBeerType(supabaseMatch?.beer.style);
+        localBeer?.type ??
+        mapStyleToBeerType(supabaseMatch?.beer.style) ??
+        mapStyleToBeerType(supabaseMatch?.beer.name);
       const brewery =
-        localBeer?.brewery?.trim() || supabaseMatch?.beer.brewery?.trim();
+        localBeer?.brewery?.trim() ||
+        supabaseMatch?.beer.brewery?.trim() ||
+        inferBreweryFromName(supabaseMatch?.beer.name);
 
       // Берём последний чекин с этим штрихкодом, а не первый
       let existingCheckin: Checkin | undefined;

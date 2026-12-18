@@ -11,6 +11,11 @@ import {
   fetchSupabaseReviews,
   isSupabaseConfigured,
 } from "./supabase";
+import {
+  isRatingRangeActive,
+  RATING_MAX,
+  RATING_MIN,
+} from "./ratingRange";
 import { SERVER_ENABLED } from "./server";
 
 export type { ApiBeerReviews, ApiReview, ApiReviewStats };
@@ -96,6 +101,30 @@ function compareBrewery(
   return left.localeCompare(right, "ru", { sensitivity: "base" });
 }
 
+interface RatingRangeOptions {
+  minRating?: number;
+  maxRating?: number;
+}
+
+/** Приводит опции оценки к диапазону 1–5; полный диапазон = без фильтра. */
+function resolveRatingRange(options: RatingRangeOptions): {
+  min: number;
+  max: number;
+  active: boolean;
+} {
+  const min = Math.max(RATING_MIN, options.minRating ?? RATING_MIN);
+  const max = Math.min(RATING_MAX, options.maxRating ?? RATING_MAX);
+  return { min, max, active: isRatingRangeActive(min, max) };
+}
+
+function matchesRating(
+  rating: number | null,
+  range: { min: number; max: number; active: boolean },
+): boolean {
+  if (!range.active) return true;
+  return rating !== null && rating >= range.min && rating <= range.max;
+}
+
 function queryReviews(
   reviews: ApiReview[],
   options: {
@@ -104,12 +133,14 @@ function queryReviews(
     q?: string;
     sort?: ReviewSortMode;
     minRating?: number;
+    maxRating?: number;
     limit?: number;
     offset?: number;
   },
 ): ApiReview[] {
   const offset = options.offset ?? 0;
   const limit = options.limit ?? 50;
+  const ratingRange = resolveRatingRange(options);
 
   return reviews
     .filter(
@@ -117,8 +148,7 @@ function queryReviews(
         (!options.source || review.source === options.source) &&
         (!options.beerId || review.beerId === options.beerId) &&
         (!options.q || matches(review, options.q)) &&
-        (!options.minRating ||
-          (review.rating !== null && review.rating >= options.minRating)),
+        matchesRating(review.rating, ratingRange),
     )
     .sort((a, b) => {
       if (options.sort === "brewery") {
@@ -243,9 +273,15 @@ async function getAllReviews(forceRefresh = false): Promise<ApiReview[]> {
 function groupReviews(
   reviews: ApiReview[],
   query?: string,
-  options: { sort?: ReviewSortMode; minRating?: number } = {},
+  options: {
+    sort?: ReviewSortMode;
+    minRating?: number;
+    maxRating?: number;
+    source?: string;
+  } = {},
 ): ApiBeerReviews[] {
   const needle = query ? fold(query) : "";
+  const ratingRange = resolveRatingRange(options);
   const groups = new Map<
     string,
     {
@@ -262,12 +298,8 @@ function groupReviews(
 
   for (const review of reviews) {
     if (!review.beerId || !review.beerName) continue;
-    if (
-      options.minRating &&
-      (review.rating === null || review.rating < options.minRating)
-    ) {
-      continue;
-    }
+    if (options.source && review.source !== options.source) continue;
+    if (!matchesRating(review.rating, ratingRange)) continue;
     if (
       needle &&
       !fold(review.beerName).includes(needle) &&
@@ -348,6 +380,7 @@ export function fetchReviews(
     q?: string;
     sort?: ReviewSortMode;
     minRating?: number;
+    maxRating?: number;
     limit?: number;
     offset?: number;
   } = {},
@@ -380,7 +413,12 @@ export async function fetchReviewStats(
 export async function fetchReviewGroups(
   q?: string,
   forceRefresh = false,
-  options: { sort?: ReviewSortMode; minRating?: number } = {},
+  options: {
+    sort?: ReviewSortMode;
+    minRating?: number;
+    maxRating?: number;
+    source?: string;
+  } = {},
 ): Promise<ApiBeerReviews[]> {
   if (!isSupabaseConfigured && SERVER_ENABLED) return fetchRemoteGroups(q);
   return groupReviews(await getAllReviews(forceRefresh), q, options);

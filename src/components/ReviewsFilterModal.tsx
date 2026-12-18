@@ -9,7 +9,14 @@ import {
   View,
 } from "react-native";
 import type { ReviewSortMode } from "../lib/reviews";
+import {
+  formatRatingRange,
+  isRatingRangeActive,
+  RATING_MAX,
+  RATING_MIN,
+} from "../lib/ratingRange";
 import { colors } from "../lib/theme";
+import RatingRangeSlider from "./RatingRangeSlider";
 
 export type ReviewsViewMode = "list" | "beers";
 
@@ -26,7 +33,8 @@ interface Props {
   sort: ReviewSortMode;
   onSortChange: (sort: ReviewSortMode) => void;
   minRating: number;
-  onMinRatingChange: (rating: number) => void;
+  maxRating: number;
+  onRatingChange: (minRating: number, maxRating: number) => void;
   source: string | null;
   onSourceChange: (source: string | null) => void;
   sources: ReviewSourceOption[];
@@ -40,12 +48,6 @@ const SORT_OPTIONS: { key: ReviewSortMode; label: string }[] = [
   { key: "brewery", label: "По пивоварне" },
 ];
 
-const RATING_OPTIONS: { value: number; label: string }[] = [
-  { value: 0, label: "Любая" },
-  { value: 4, label: "4 и выше" },
-  { value: 5, label: "5" },
-];
-
 /** Модалка фильтров «Отзывов»: вид ленты, сортировка, оценка и источник. */
 export default function ReviewsFilterModal({
   visible,
@@ -55,7 +57,8 @@ export default function ReviewsFilterModal({
   sort,
   onSortChange,
   minRating,
-  onMinRatingChange,
+  maxRating,
+  onRatingChange,
   source,
   onSourceChange,
   sources,
@@ -64,7 +67,10 @@ export default function ReviewsFilterModal({
 }: Props) {
   const [sourceOpen, setSourceOpen] = useState(false);
   const filtersActive =
-    view !== "list" || sort !== "fresh" || minRating > 0 || source !== null;
+    view !== "list" ||
+    sort !== "fresh" ||
+    isRatingRangeActive(minRating, maxRating) ||
+    source !== null;
 
   const closeModal = () => {
     setSourceOpen(false);
@@ -80,7 +86,7 @@ export default function ReviewsFilterModal({
   const resetFilters = () => {
     onViewChange("list");
     onSortChange("fresh");
-    onMinRatingChange(0);
+    onRatingChange(RATING_MIN, RATING_MAX);
     onSourceChange(null);
     setSourceOpen(false);
   };
@@ -184,28 +190,17 @@ export default function ReviewsFilterModal({
               })}
             </View>
 
-            <Text style={styles.sectionLabel}>Оценка</Text>
-            <View style={styles.chips}>
-              {RATING_OPTIONS.map((option) => {
-                const active = minRating === option.value;
-                return (
-                  <Pressable
-                    key={option.value}
-                    style={[styles.chip, active && styles.chipActive]}
-                    onPress={() => onMinRatingChange(option.value)}
-                    accessibilityRole="radio"
-                    accessibilityLabel={option.label}
-                    accessibilityState={{ selected: active }}
-                  >
-                    <Text
-                      style={[styles.chipText, active && styles.chipTextActive]}
-                    >
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionLabel}>Оценка</Text>
+              <Text style={styles.sectionValue}>
+                {formatRatingRange(minRating, maxRating)}
+              </Text>
             </View>
+            <RatingRangeSlider
+              valueMin={minRating}
+              valueMax={maxRating}
+              onChange={onRatingChange}
+            />
 
             <Text style={styles.sectionLabel}>Источник</Text>
             <Pressable
@@ -325,6 +320,18 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginBottom: 8,
     fontWeight: "600",
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  sectionValue: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.primaryDark,
+    marginBottom: 8,
   },
   chips: {
     flexDirection: "row",

@@ -159,6 +159,19 @@ describe("лента отзывов", () => {
       "review-1",
       "review-6",
     ]);
+
+    const fourOnly = await fetchReviews({ minRating: 4, maxRating: 4 }, true);
+    expect(fourOnly.map((review) => review.id)).toEqual([
+      "review-2",
+      "review-4",
+    ]);
+
+    const noFive = await fetchReviews({ minRating: 1, maxRating: 4 }, true);
+    // При активном фильтре оценки отзывы без оценки не показываются.
+    expect(noFive.map((review) => review.id)).toEqual([
+      "review-2",
+      "review-4",
+    ]);
   });
 
   it("фильтрует по сорту и уважает пагинацию", async () => {
@@ -217,6 +230,13 @@ describe("лента отзывов", () => {
       minRating: 5,
     });
     expect(topRated.every((group) => group.reviewCount === 1)).toBe(true);
+
+    const fourOnly = await fetchReviewGroups(undefined, true, {
+      minRating: 4,
+      maxRating: 4,
+    });
+    expect(fourOnly.map((group) => group.beerId)).toEqual(["beer-a", "beer-b"]);
+    expect(fourOnly.every((group) => group.reviewCount === 1)).toBe(true);
   });
 
   it("хранит на устройстве только свежую часть ленты", async () => {

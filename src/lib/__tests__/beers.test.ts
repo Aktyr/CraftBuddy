@@ -1,4 +1,8 @@
-import { findBeerByBarcode, mapStyleToBeerType } from "../beers";
+import {
+  findBeerByBarcode,
+  inferBreweryFromName,
+  mapStyleToBeerType,
+} from "../beers";
 
 describe("каталог пива", () => {
   it("находит пиво по штрихкоду", () => {
@@ -36,5 +40,22 @@ describe("каталог пива", () => {
     expect(mapStyleToBeerType("")).toBeUndefined();
     expect(mapStyleToBeerType(null)).toBeUndefined();
     expect(mapStyleToBeerType("неизвестный стиль")).toBeUndefined();
+  });
+
+  it("вытаскивает пивоварню из названия товара", () => {
+    expect(
+      inferBreweryFromName(
+        'Jaws Brewery, "Atomnaya Prachechnaya" IPA, 0.5 л',
+      ),
+    ).toBe("Jaws Brewery");
+    expect(inferBreweryFromName('"Хамовники" Венское, 0.5 л')).toBe(
+      "Хамовники",
+    );
+    expect(inferBreweryFromName('"Синяя Борода" Дюббель, 0.75 л')).toBe(
+      "Синяя Борода",
+    );
+    expect(inferBreweryFromName("Пиво светлое, 0.5 л")).toBeUndefined();
+    expect(inferBreweryFromName("Leffe Blonde")).toBeUndefined();
+    expect(inferBreweryFromName(null)).toBeUndefined();
   });
 });

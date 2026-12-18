@@ -3,12 +3,13 @@ import { BEER_TYPES, TYPE_LABELS } from "../lib/constants";
 import {
   EMPTY_HISTORY_FILTERS,
   HISTORY_PERIOD_OPTIONS,
-  HISTORY_RATING_OPTIONS,
   hasActiveHistoryFilters,
   HistoryFilters,
 } from "../lib/historyFilters";
+import { formatRatingRange } from "../lib/ratingRange";
 import { colors } from "../lib/theme";
 import { BeerType, SortMode } from "../types";
+import RatingRangeSlider from "./RatingRangeSlider";
 import SortChips from "./SortChips";
 import TasteChips from "./TasteChips";
 
@@ -165,33 +166,19 @@ export default function FilterModal({
               })}
             </View>
 
-            <Text style={styles.sectionLabel}>Оценка</Text>
-            <View style={styles.chips}>
-              {HISTORY_RATING_OPTIONS.map((option) => {
-                const active = filters.minRating === option.value;
-                return (
-                  <Pressable
-                    key={option.value}
-                    style={[styles.chip, active && styles.chipActive]}
-                    onPress={() =>
-                      onFiltersChange({ ...filters, minRating: option.value })
-                    }
-                    accessibilityRole="radio"
-                    accessibilityLabel={option.label}
-                    accessibilityState={{ selected: active }}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        active && styles.chipTextActive,
-                      ]}
-                    >
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionLabel}>Оценка</Text>
+              <Text style={styles.sectionValue}>
+                {formatRatingRange(filters.minRating, filters.maxRating)}
+              </Text>
             </View>
+            <RatingRangeSlider
+              valueMin={filters.minRating}
+              valueMax={filters.maxRating}
+              onChange={(minRating, maxRating) =>
+                onFiltersChange({ ...filters, minRating, maxRating })
+              }
+            />
 
             <Text style={styles.sectionLabel}>Период</Text>
             <View style={styles.chips}>
@@ -279,6 +266,18 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginBottom: 8,
     fontWeight: "600",
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  sectionValue: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.primaryDark,
+    marginBottom: 8,
   },
   chips: {
     flexDirection: "row",

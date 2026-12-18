@@ -17,6 +17,15 @@ import BeerTypeBadge from "../../components/BeerTypeBadge";
 import BreweryBadge from "../../components/BreweryBadge";
 import ReviewsFilterModal from "../../components/ReviewsFilterModal";
 import {
+  inferBreweryFromName,
+  mapStyleToBeerType,
+} from "../../lib/beers";
+import {
+  isRatingRangeActive,
+  RATING_MAX,
+  RATING_MIN,
+} from "../../lib/ratingRange";
+import {
   ApiBeerReviews,
   ApiReview,
   ApiReviewStats,
@@ -112,7 +121,8 @@ export default function ReviewsScreen() {
   const [view, setView] = useState<ViewMode>("list");
   const [source, setSource] = useState<string | null>(null);
   const [sort, setSort] = useState<ReviewSortMode>("fresh");
-  const [minRating, setMinRating] = useState(0);
+  const [minRating, setMinRating] = useState(RATING_MIN);
+  const [maxRating, setMaxRating] = useState(RATING_MAX);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -154,7 +164,8 @@ export default function ReviewsScreen() {
           source: source ?? undefined,
           q: debouncedQuery || undefined,
           sort,
-          minRating: minRating || undefined,
+          minRating,
+          maxRating,
           limit: PAGE_SIZE,
           offset,
         },
@@ -164,7 +175,7 @@ export default function ReviewsScreen() {
       setHasMore(data.length === PAGE_SIZE);
       setMoreError(null);
     },
-    [source, debouncedQuery, sort, minRating],
+    [source, debouncedQuery, sort, minRating, maxRating],
   );
 
   const loadGroups = useCallback(
@@ -172,11 +183,13 @@ export default function ReviewsScreen() {
       setGroups(
         await fetchReviewGroups(debouncedQuery || undefined, forceRefresh, {
           sort,
-          minRating: minRating || undefined,
+          minRating,
+          maxRating,
+          source: source ?? undefined,
         }),
       );
     },
-    [debouncedQuery, sort, minRating],
+    [debouncedQuery, sort, minRating, maxRating, source],
   );
 
   const load = useCallback(
@@ -292,6 +305,13 @@ export default function ReviewsScreen() {
       const date = reviewDate(item.publishedAt);
       const isOpen = !!expanded[item.id];
       const isLong = body.length > PREVIEW_LENGTH;
+      // В базе brewery/style заполнены не у всех сортов (страницы товаров
+      // winestyle часто отвечают 403), поэтому бейджи выводим и по названию.
+      const brewery =
+        item.brewery?.trim() || inferBreweryFromName(item.beerName);
+      const styleSource = item.style?.trim() || item.beerName;
+      const beerType = mapStyleToBeerType(styleSource);
+      const hasBadges = !!brewery || !!beerType;
 
       return (
         <View style={styles.card}>
@@ -304,12 +324,16 @@ export default function ReviewsScreen() {
                 {sourceLabel(item.source)} · {item.author}
                 {date ? ` · ${date}` : ""}
               </Text>
-              <View style={styles.badges}>
-                <BreweryBadge brewery={item.brewery} />
-                <View style={styles.typeBadge}>
-                  <BeerTypeBadge style={item.style} />
+              {hasBadges && (
+                <View style={styles.badges}>
+                  {!!brewery && <BreweryBadge brewery={brewery} />}
+                  {!!beerType && (
+                    <View style={styles.typeBadge}>
+                      <BeerTypeBadge type={beerType} />
+                    </View>
+                  )}
                 </View>
-              </View>
+              )}
             </View>
             {item.rating !== null && (
               <View
@@ -363,6 +387,11 @@ export default function ReviewsScreen() {
       const isOpen = openBeer === item.beerId;
       const itemReviews = beerReviews[item.beerId];
       const lastSeen = reviewDate(item.lastPublishedAt);
+      const brewery =
+        item.brewery?.trim() || inferBreweryFromName(item.beerName);
+      const styleSource = item.style?.trim() || item.beerName;
+      const beerType = mapStyleToBeerType(styleSource);
+      const hasBadges = !!brewery || !!beerType;
 
       return (
         <View style={styles.groupCard}>
@@ -390,12 +419,16 @@ export default function ReviewsScreen() {
                 {pluralReviews(item.reviewCount)}
                 {lastSeen ? ` · последний ${lastSeen}` : ""}
               </Text>
-              <View style={styles.badges}>
-                <BreweryBadge brewery={item.brewery} />
-                <View style={styles.typeBadge}>
-                  <BeerTypeBadge style={item.style} />
+              {hasBadges && (
+                <View style={styles.badges}>
+                  {!!brewery && <BreweryBadge brewery={brewery} />}
+                  {!!beerType && (
+                    <View style={styles.typeBadge}>
+                      <BeerTypeBadge type={beerType} />
+                    </View>
+                  )}
                 </View>
-              </View>
+              )}
             </View>
             {item.avgRating !== null && (
               <View
@@ -451,7 +484,10 @@ export default function ReviewsScreen() {
   const showSpinner = loading && shownCount === 0;
   const showError = error !== null && shownCount === 0;
   const filtersActive =
-    view !== "list" || source !== null || sort !== "fresh" || minRating > 0;
+    view !== "list" ||
+    source !== null ||
+    sort !== "fresh" ||
+    isRatingRangeActive(minRating, maxRating);
 
   const statsLine =
     stats && stats.total > 0
@@ -652,7 +688,11 @@ export default function ReviewsScreen() {
         sort={sort}
         onSortChange={setSort}
         minRating={minRating}
-        onMinRatingChange={setMinRating}
+        maxRating={maxRating}
+        onRatingChange={(nextMin, nextMax) => {
+          setMinRating(nextMin);
+          setMaxRating(nextMax);
+        }}
         source={source}
         onSourceChange={setSource}
         sources={sourceOptions}

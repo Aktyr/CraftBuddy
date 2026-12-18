@@ -73,6 +73,28 @@ describe("история: фильтры", () => {
     expect(result.map((c) => c.id)).toEqual(["recent-ipa", "old-wheat"]);
   });
 
+  it("фильтрует по диапазону оценок с обеих сторон", () => {
+    const onlyFour = filterCheckins(
+      CHECKINS,
+      { ...EMPTY_HISTORY_FILTERS, minRating: 4, maxRating: 4 },
+      NOW,
+    );
+    expect(onlyFour.map((c) => c.id)).toEqual(["old-wheat"]);
+
+    const threeToFour = filterCheckins(
+      CHECKINS,
+      { ...EMPTY_HISTORY_FILTERS, minRating: 3, maxRating: 4 },
+      NOW,
+    );
+    expect(threeToFour.map((c) => c.id)).toEqual([
+      "month-stout",
+      "old-wheat",
+    ]);
+
+    const fullRange = filterCheckins(CHECKINS, EMPTY_HISTORY_FILTERS, NOW);
+    expect(fullRange).toHaveLength(3);
+  });
+
   it("фильтрует по периоду", () => {
     const week = filterCheckins(
       CHECKINS,
@@ -115,6 +137,7 @@ describe("история: фильтры", () => {
       {
         beerTypes: ["ipa", "stout"],
         minRating: 4,
+        maxRating: 5,
         period: "month",
         tasteTags: ["Цитрус"],
       },

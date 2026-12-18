@@ -1,17 +1,24 @@
 import { BeerType, Checkin, TasteTag } from "../types";
+import {
+  isRatingRangeActive,
+  RATING_MAX,
+  RATING_MIN,
+} from "./ratingRange";
 
 export type HistoryPeriod = "all" | "week" | "month" | "year";
 
 export interface HistoryFilters {
   beerTypes: BeerType[];
   minRating: number;
+  maxRating: number;
   period: HistoryPeriod;
   tasteTags: TasteTag[];
 }
 
 export const EMPTY_HISTORY_FILTERS: HistoryFilters = {
   beerTypes: [],
-  minRating: 0,
+  minRating: RATING_MIN,
+  maxRating: RATING_MAX,
   period: "all",
   tasteTags: [],
 };
@@ -24,12 +31,6 @@ export const HISTORY_PERIOD_OPTIONS: { value: HistoryPeriod; label: string }[] =
     { value: "year", label: "Год" },
   ];
 
-export const HISTORY_RATING_OPTIONS: { value: number; label: string }[] = [
-  { value: 0, label: "Любая" },
-  { value: 4, label: "4 и выше" },
-  { value: 5, label: "5" },
-];
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PERIOD_MS: Record<Exclude<HistoryPeriod, "all">, number> = {
   week: 7 * DAY_MS,
@@ -40,14 +41,14 @@ const PERIOD_MS: Record<Exclude<HistoryPeriod, "all">, number> = {
 export function hasActiveHistoryFilters(filters: HistoryFilters): boolean {
   return (
     filters.beerTypes.length > 0 ||
-    filters.minRating > 0 ||
+    isRatingRangeActive(filters.minRating, filters.maxRating) ||
     filters.period !== "all" ||
     filters.tasteTags.length > 0
   );
 }
 
 /**
- * Фильтрует чекины по типу, оценке, периоду и вкусовым тегам.
+ * Фильтрует чекины по типу, диапазону оценок, периоду и вкусовым тегам.
  * Несколько выбранных типов или тегов объединяются по «или»,
  * разные категории фильтров — по «и».
  */
@@ -58,6 +59,10 @@ export function filterCheckins(
 ): Checkin[] {
   const since =
     filters.period === "all" ? null : now - PERIOD_MS[filters.period];
+  const ratingActive = isRatingRangeActive(
+    filters.minRating,
+    filters.maxRating,
+  );
 
   return checkins.filter((checkin) => {
     if (
@@ -66,7 +71,11 @@ export function filterCheckins(
     ) {
       return false;
     }
-    if (filters.minRating > 0 && checkin.rating < filters.minRating) {
+    if (
+      ratingActive &&
+      (checkin.rating < filters.minRating ||
+        checkin.rating > filters.maxRating)
+    ) {
       return false;
     }
     if (since !== null && checkin.timestamp < since) {
