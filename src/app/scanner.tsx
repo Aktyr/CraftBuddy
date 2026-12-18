@@ -13,6 +13,7 @@ import {
   inferBreweryFromName,
   mapStyleToBeerType,
 } from "../lib/beers";
+import { buildRepeatCheckinParams } from "../lib/checkinParams";
 import {
   findSupabaseBeerByBarcode,
   isSupabaseConfigured,
@@ -123,14 +124,7 @@ export default function ScannerScreen() {
         scannedBarcode: result.data,
       };
       if (existingCheckin) {
-        params.scannedName = existingCheckin.beerName;
-        if (existingCheckin.brewery) {
-          params.scannedBrewery = existingCheckin.brewery;
-        }
-        params.scannedAbv = String(existingCheckin.abv);
-        params.scannedType = existingCheckin.beerType;
-        params.scannedVolume = String(existingCheckin.volumeMl);
-        params.scannedTasteTags = JSON.stringify(existingCheckin.tasteTags);
+        Object.assign(params, buildRepeatCheckinParams(existingCheckin));
       } else if (beerName) {
         params.scannedName = beerName;
         if (brewery) params.scannedBrewery = brewery;

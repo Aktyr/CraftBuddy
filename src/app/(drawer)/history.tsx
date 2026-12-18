@@ -16,6 +16,7 @@ import { useActiveCheckins } from "../../hooks/useActiveCheckins";
 import { useNow } from "../../hooks/useNow";
 import { calculateProjectedBac } from "../../lib/bac";
 import { getBeerAccent } from "../../lib/beerColor";
+import { buildRepeatCheckinParams } from "../../lib/checkinParams";
 import { getCheckinBlockReason } from "../../lib/companion";
 import { TYPE_LABELS } from "../../lib/constants";
 import { formatHumanDate } from "../../lib/dates";
@@ -171,19 +172,10 @@ export default function HistoryScreen() {
       const source = isGrouped
         ? (c as GroupedCheckin).lastCheckin
         : (c as Checkin);
-      const params: Record<string, string | undefined> = {
-        scannedName: source.beerName,
-        scannedBrewery: source.brewery,
-        scannedType: source.beerType,
-        scannedBarcode: source.scannedBarcode,
-        scannedAbv: String(source.abv),
-        scannedVolume: String(source.volumeMl),
-        scannedGlass: source.glassType,
-        scannedTasteTags: JSON.stringify(source.tasteTags),
-        scannedRating: String(source.rating),
+      const params = buildRepeatCheckinParams(source, {
         returnTo: "home",
-        _scanKey: `repeat-${Date.now()}`,
-      };
+        scanKey: `repeat-${Date.now()}`,
+      });
       router.push({ pathname: "/checkin", params });
     },
     [blocked, router],
