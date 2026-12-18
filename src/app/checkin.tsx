@@ -15,7 +15,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../components/AppHeader";
 import BeerOffers from "../components/BeerOffers";
-import BeerTypeBadge from "../components/BeerTypeBadge";
 import TasteChips from "../components/TasteChips";
 import { useActiveCheckins } from "../hooks/useActiveCheckins";
 import { useNow } from "../hooks/useNow";
@@ -399,10 +398,7 @@ export default function CheckinScreen() {
               )}
             </View>
           </View>
-          <View style={styles.typeHeader}>
-            <Text style={[styles.label, styles.typeLabel]}>Тип пива</Text>
-            <BeerTypeBadge type={beerType} size="md" />
-          </View>
+          <Text style={styles.label}>Тип пива</Text>
           <View style={styles.row}>
             {BEER_TYPES.map((t) => {
               const active = beerType === t;
@@ -563,15 +559,6 @@ const styles = StyleSheet.create({
     color: colors.dangerText,
     fontWeight: "600",
   },
-  typeHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 16,
-    marginBottom: 8,
-    gap: 8,
-  },
-  typeLabel: { marginTop: 0, marginBottom: 0 },
   row: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   stars: { flexDirection: "row", gap: 6 },
   star: { fontSize: 36, color: colors.inactive },
