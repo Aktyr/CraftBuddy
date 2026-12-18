@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>CraftBuddy — демо-штрихкоды для сканирования</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: #111;
+    background: #e5e7eb;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .page {
+    position: relative;
+    width: 210mm;
+    height: 297mm;
+    padding: 8mm;
+    margin: 6mm auto;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-rows: 50mm;
+    gap: 3mm 4mm;
+    align-content: start;
+  }
+  .card {
+    border: .3mm dashed #9ca3af;
+    border-radius: 2mm;
+    padding: 2.5mm 2mm 1.5mm;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    overflow: hidden;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .barcode {
+    width: 54mm;
+    line-height: 0;
+  }
+  .barcode svg {
+    display: block;
+    width: 54mm;
+    height: 27.7mm;
+  }
+  .digits {
+    margin-top: .8mm;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 8.5pt;
+    letter-spacing: .06em;
+    white-space: nowrap;
+  }
+  .name {
+    margin-top: 1.5mm;
+    font-size: 10.5pt;
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
+  }
+  .meta {
+    margin-top: .6mm;
+    font-size: 7.5pt;
+    color: #374151;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .page-footer {
+    position: absolute;
+    left: 8mm;
+    right: 8mm;
+    bottom: 3.5mm;
+    font-size: 7.5pt;
+    color: #6b7280;
+    text-align: center;
+  }
+  @page { size: A4; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    .page {
+      margin: 0;
+      box-shadow: none;
+      page-break-after: always;
+      break-after: page;
+    }
+    .page:last-child { page-break-after: auto; break-after: auto; }
+  }
+</style>
+</head>
+<body>
+  <section class="page">
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000015" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="3" height="56"/><rect x="87" y="0" width="1" height="56"/><rect x="89" y="0" width="2" height="56"/><rect x="93" y="0" width="2" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="99" y="0" width="3" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000015</div>
+      <div class="name">Hazy IPA</div>
+      <div class="meta">Craft Lab · IPA · 6.5%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000022" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="3" height="56"/><rect x="87" y="0" width="1" height="56"/><rect x="89" y="0" width="2" height="56"/><rect x="92" y="0" width="2" height="56"/><rect x="96" y="0" width="2" height="56"/><rect x="99" y="0" width="2" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000022</div>
+      <div class="name">Stout Imperial</div>
+      <div class="meta">Craft Lab · Стаут · 9%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000039" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="3" height="56"/><rect x="87" y="0" width="1" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="94" y="0" width="1" height="56"/><rect x="96" y="0" width="3" height="56"/><rect x="100" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000039</div>
+      <div class="name">Pilsner Classic</div>
+      <div class="meta">Craft Lab · Светлое · 4.5%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000046" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="3" height="56"/><rect x="87" y="0" width="1" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="91" y="0" width="3" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="98" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000046</div>
+      <div class="name">Wheat Ale</div>
+      <div class="meta">Craft Lab · Пшеничное · 5.2%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000053" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="3" height="56"/><rect x="87" y="0" width="1" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="92" y="0" width="3" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="101" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000053</div>
+      <div class="name">Double IPA</div>
+      <div class="meta">Craft Lab · IPA · 8.5%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000060" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="3" height="56"/><rect x="87" y="0" width="1" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="91" y="0" width="1" height="56"/><rect x="96" y="0" width="3" height="56"/><rect x="101" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000060</div>
+      <div class="name">Amber Lager</div>
+      <div class="meta">HopHead · Светлое · 5%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000077" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="3" height="56"/><rect x="87" y="0" width="1" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="93" y="0" width="1" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="100" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000077</div>
+      <div class="name">Porter Baltic</div>
+      <div class="meta">HopHead · Тёмное · 7.2%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000084" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="3" height="56"/><rect x="87" y="0" width="1" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="92" y="0" width="1" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="98" y="0" width="3" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000084</div>
+      <div class="name">Session IPA</div>
+      <div class="meta">HopHead · IPA · 4.3%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000091" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="3" height="56"/><rect x="87" y="0" width="1" height="56"/><rect x="89" y="0" width="3" height="56"/><rect x="93" y="0" width="1" height="56"/><rect x="96" y="0" width="2" height="56"/><rect x="100" y="0" width="2" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000091</div>
+      <div class="name">Belgian Wit</div>
+      <div class="meta">MonkBrew · Пшеничное · 4.8%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000107" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="86" y="0" width="2" height="56"/><rect x="89" y="0" width="3" height="56"/><rect x="94" y="0" width="1" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="100" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000107</div>
+      <div class="name">Czech Pilsner</div>
+      <div class="meta">MonkBrew · Светлое · 4.4%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000114" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="86" y="0" width="2" height="56"/><rect x="89" y="0" width="2" height="56"/><rect x="93" y="0" width="2" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="98" y="0" width="3" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000114</div>
+      <div class="name">Milk Stout</div>
+      <div class="meta">DarkSide · Стаут · 5.8%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000121" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="86" y="0" width="2" height="56"/><rect x="89" y="0" width="2" height="56"/><rect x="92" y="0" width="2" height="56"/><rect x="96" y="0" width="2" height="56"/><rect x="100" y="0" width="2" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000121</div>
+      <div class="name">West Coast IPA</div>
+      <div class="meta">DarkSide · IPA · 7%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000138" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="86" y="0" width="2" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="94" y="0" width="1" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="99" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000138</div>
+      <div class="name">Helles</div>
+      <div class="meta">Bavaria · Светлое · 4.7%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000145" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="86" y="0" width="2" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="91" y="0" width="3" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="99" y="0" width="3" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000145</div>
+      <div class="name">Dunkel</div>
+      <div class="meta">Bavaria · Тёмное · 5.1%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000152" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="86" y="0" width="2" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="92" y="0" width="3" height="56"/><rect x="96" y="0" width="2" height="56"/><rect x="99" y="0" width="2" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000152</div>
+      <div class="name">NEIPA Citra</div>
+      <div class="meta">JuiceLab · IPA · 6.8%</div>
+    </article>
+    <footer class="page-footer">CraftBuddy · демо-штрихкоды · стр. 1 из 2</footer>
+  </section>
+  <section class="page">
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000169" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="86" y="0" width="2" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="91" y="0" width="1" height="56"/><rect x="96" y="0" width="3" height="56"/><rect x="100" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000169</div>
+      <div class="name">Berliner Weisse</div>
+      <div class="meta">JuiceLab · Пшеничное · 3.4%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000176" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="86" y="0" width="2" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="93" y="0" width="1" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="98" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000176</div>
+      <div class="name">Russian Stout</div>
+      <div class="meta">NorthBrew · Стаут · 10.5%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000183" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="86" y="0" width="2" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="92" y="0" width="1" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="101" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000183</div>
+      <div class="name">Blonde Ale</div>
+      <div class="meta">NorthBrew · Светлое · 5%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000190" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="86" y="0" width="2" height="56"/><rect x="89" y="0" width="3" height="56"/><rect x="93" y="0" width="1" height="56"/><rect x="96" y="0" width="3" height="56"/><rect x="101" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000190</div>
+      <div class="name">Black IPA</div>
+      <div class="meta">ShadowCraft · IPA · 7.2%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000206" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="85" y="0" width="2" height="56"/><rect x="89" y="0" width="3" height="56"/><rect x="94" y="0" width="1" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="98" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000206</div>
+      <div class="name">Schwarzbier</div>
+      <div class="meta">ShadowCraft · Тёмное · 4.9%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000213" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="85" y="0" width="2" height="56"/><rect x="89" y="0" width="2" height="56"/><rect x="93" y="0" width="2" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="101" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000213</div>
+      <div class="name">Hefeweizen</div>
+      <div class="meta">WheatKing · Пшеничное · 5.4%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000220" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="85" y="0" width="2" height="56"/><rect x="89" y="0" width="2" height="56"/><rect x="92" y="0" width="2" height="56"/><rect x="96" y="0" width="3" height="56"/><rect x="101" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000220</div>
+      <div class="name">Vienna Lager</div>
+      <div class="meta">WheatKing · Светлое · 5.3%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000237" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="85" y="0" width="2" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="94" y="0" width="1" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="100" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000237</div>
+      <div class="name">Oatmeal Stout</div>
+      <div class="meta">SmoothBrew · Стаут · 6%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000244" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="85" y="0" width="2" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="91" y="0" width="3" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="98" y="0" width="3" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000244</div>
+      <div class="name">Red Ale</div>
+      <div class="meta">SmoothBrew · Тёмное · 5.6%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000251" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="85" y="0" width="2" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="92" y="0" width="3" height="56"/><rect x="96" y="0" width="2" height="56"/><rect x="100" y="0" width="2" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000251</div>
+      <div class="name">Brut IPA</div>
+      <div class="meta">DryHop · IPA · 7.5%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000268" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="85" y="0" width="2" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="91" y="0" width="1" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="99" y="0" width="1" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000268</div>
+      <div class="name">Медовуха классическая</div>
+      <div class="meta">Мёд и Хмель · Медовуха · 5%</div>
+    </article>
+    <article class="card">
+      <div class="barcode"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 60" role="img" aria-label="Штрихкод 4600000000275" shape-rendering="crispEdges"><rect width="117" height="60" fill="#ffffff"/><g fill="#000000"><rect x="11" y="0" width="1" height="56"/><rect x="13" y="0" width="1" height="56"/><rect x="15" y="0" width="1" height="56"/><rect x="17" y="0" width="4" height="56"/><rect x="22" y="0" width="1" height="56"/><rect x="25" y="0" width="3" height="56"/><rect x="31" y="0" width="2" height="56"/><rect x="34" y="0" width="1" height="56"/><rect x="38" y="0" width="2" height="56"/><rect x="41" y="0" width="1" height="56"/><rect x="43" y="0" width="1" height="56"/><rect x="46" y="0" width="3" height="56"/><rect x="50" y="0" width="1" height="56"/><rect x="53" y="0" width="3" height="56"/><rect x="57" y="0" width="1" height="56"/><rect x="59" y="0" width="1" height="56"/><rect x="61" y="0" width="3" height="56"/><rect x="66" y="0" width="1" height="56"/><rect x="68" y="0" width="3" height="56"/><rect x="73" y="0" width="1" height="56"/><rect x="75" y="0" width="3" height="56"/><rect x="80" y="0" width="1" height="56"/><rect x="82" y="0" width="2" height="56"/><rect x="85" y="0" width="2" height="56"/><rect x="89" y="0" width="1" height="56"/><rect x="93" y="0" width="1" height="56"/><rect x="96" y="0" width="1" height="56"/><rect x="99" y="0" width="3" height="56"/><rect x="103" y="0" width="1" height="56"/><rect x="105" y="0" width="1" height="56"/></g></svg></div>
+      <div class="digits">4 600000 000275</div>
+      <div class="name">Пивной напиток вишнёвый</div>
+      <div class="meta">Craft Lab · Пивной напиток · 4.2%</div>
+    </article>
+    <footer class="page-footer">CraftBuddy · демо-штрихкоды · стр. 2 из 2</footer>
+  </section>
+</body>
+</html>
