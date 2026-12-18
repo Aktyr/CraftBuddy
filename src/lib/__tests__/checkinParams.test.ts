@@ -1,5 +1,8 @@
 import { Checkin } from "../../types";
-import { buildRepeatCheckinParams } from "../checkinParams";
+import {
+  buildRepeatCheckinParams,
+  isRepeatCheckinParams,
+} from "../checkinParams";
 import { validateCheckinForm } from "../checkinValidation";
 
 const SOURCE: Checkin = {
@@ -21,6 +24,7 @@ describe("параметры повтора чекина", () => {
     const params = buildRepeatCheckinParams(SOURCE);
 
     expect(params).toMatchObject({
+      repeat: "1",
       scannedName: "Hazy IPA",
       scannedBrewery: "Craft Lab",
       scannedType: "ipa",
@@ -50,6 +54,17 @@ describe("параметры повтора чекина", () => {
         abv: params.scannedAbv ?? "",
         rating,
       }).valid,
+    ).toBe(true);
+  });
+
+  it("не включает режим повтора для первого сканирования и редактирования", () => {
+    // Первое сканирование известного сорта: имя подставлено, но форма
+    // должна оставаться редактируемой, чтобы выбрать оценку.
+    expect(isRepeatCheckinParams({ scannedName: "Hazy IPA" })).toBe(false);
+    expect(isRepeatCheckinParams({ repeat: "1" })).toBe(true);
+    expect(isRepeatCheckinParams({ repeat: "1", editId: "c1" })).toBe(false);
+    expect(
+      isRepeatCheckinParams(buildRepeatCheckinParams(SOURCE)),
     ).toBe(true);
   });
 

@@ -17,6 +17,7 @@ export function buildRepeatCheckinParams(
   options: RepeatCheckinOptions = {},
 ): Record<string, string | undefined> {
   return {
+    repeat: "1",
     scannedName: source.beerName,
     scannedBrewery: source.brewery,
     scannedType: source.beerType,
@@ -28,4 +29,18 @@ export function buildRepeatCheckinParams(
     ...(options.returnTo ? { returnTo: options.returnTo } : {}),
     ...(options.scanKey ? { _scanKey: options.scanKey } : {}),
   };
+}
+
+/**
+ * Режим повтора включается только явным флагом, а не наличием
+ * `scannedName`: иначе первое сканирование известного сорта открывало бы
+ * заблокированную форму повтора с пустой оценкой.
+ */
+export function isRepeatCheckinParams(params: {
+  repeat?: string;
+  editId?: string;
+  /** Приходит при первом сканировании, но сам по себе повтор не включает. */
+  scannedName?: string;
+}): boolean {
+  return params.repeat === "1" && !params.editId;
 }

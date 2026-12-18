@@ -20,6 +20,7 @@ import { useActiveCheckins } from "../hooks/useActiveCheckins";
 import { useNow } from "../hooks/useNow";
 import { calculateProjectedBac } from "../lib/bac";
 import { getBeerAccent } from "../lib/beerColor";
+import { isRepeatCheckinParams } from "../lib/checkinParams";
 import { validateCheckinForm } from "../lib/checkinValidation";
 import { getCheckinBlockReason } from "../lib/companion";
 import {
@@ -68,6 +69,7 @@ export default function CheckinScreen() {
     scannedTasteTags?: string;
     scannedRating?: string;
     returnTo?: string;
+    repeat?: string;
     _scanKey?: string;
     editId?: string;
   }>();
@@ -76,7 +78,7 @@ export default function CheckinScreen() {
     ? checkins.find((c) => c.id === params.editId)
     : null;
 
-  const isRepeatMode = !!params.scannedName && !editingCheckin;
+  const isRepeatMode = isRepeatCheckinParams(params);
 
   // Ключ сценария меняется при новом скане, входе в редактирование или
   // появлении чек-ина из хранилища. По его смене форма заполняется прямо в
