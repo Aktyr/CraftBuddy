@@ -22,7 +22,7 @@ export interface BeerOffer {
 export interface BeerOfferSummary {
   /** Самое дешёвое предложение среди доступных. */
   cheapest: BeerOffer;
-  /** Сколько магазинов/предложений в наличии. */
+  /** Сколько разных магазинов продают этот сорт. */
   count: number;
 }
 
@@ -117,6 +117,14 @@ export function groupOffersByBeer(
   return groups;
 }
 
+/** Ключ магазина: один магазин может продавать несколько объёмов. */
+function offerStoreKey(offer: BeerOffer): string {
+  const store = offer.stores;
+  if (store?.id) return `id:${store.id}`;
+  const name = store?.name.trim().toLocaleLowerCase("ru");
+  return name ? `name:${name}` : `offer:${offer.id}`;
+}
+
 /** Для каждой карточки сорта — самое дешёвое предложение и число магазинов. */
 export function summarizeOffersByBeer(
   offers: BeerOffer[],
@@ -125,7 +133,12 @@ export function summarizeOffersByBeer(
   const summaries: Record<string, BeerOfferSummary> = {};
   for (const [beerId, beerOffers] of Object.entries(groups)) {
     const cheapest = beerOffers[0];
-    if (cheapest) summaries[beerId] = { cheapest, count: beerOffers.length };
+    if (cheapest) {
+      summaries[beerId] = {
+        cheapest,
+        count: new Set(beerOffers.map(offerStoreKey)).size,
+      };
+    }
   }
   return summaries;
 }

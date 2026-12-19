@@ -76,10 +76,22 @@ describe("цены магазинов", () => {
     expect(offers[0].id).toBe("expensive");
   });
 
-  it("группирует предложения по сорту и считает число магазинов", () => {
+  it("группирует предложения по сорту и считает уникальные магазины", () => {
     const offers = [
       makeOffer({ id: "a-1", beer_id: "beer-a", price: 220 }),
-      makeOffer({ id: "a-2", beer_id: "beer-a", price: 180 }),
+      makeOffer({
+        id: "a-2",
+        beer_id: "beer-a",
+        price: 180,
+        stores: { id: "store-2", name: "Ярмарка" },
+      }),
+      makeOffer({
+        id: "a-3",
+        beer_id: "beer-a",
+        price: 190,
+        volume_ml: 330,
+        stores: { id: "store-2", name: "Ярмарка" },
+      }),
       makeOffer({
         id: "a-out",
         beer_id: "beer-a",
@@ -100,8 +112,10 @@ describe("цены магазинов", () => {
     ]);
     const summaries = summarizeOffersByBeer(offers);
     expect(summaries["beer-a"].cheapest.id).toBe("a-2");
+    // Два объёма в «Ярмарке» — это один магазин, а не два.
     expect(summaries["beer-a"].count).toBe(2);
     expect(summaries["beer-b"].cheapest.id).toBe("b-1");
+    expect(summaries["beer-b"].count).toBe(1);
     expect(summaries["beer-c"]).toBeUndefined();
   });
 
