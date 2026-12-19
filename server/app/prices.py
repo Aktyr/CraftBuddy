@@ -16,6 +16,7 @@
 
     python -m app.prices --feed prices.csv
     python -m app.prices --feed prices.json --dry-run
+    python -m app.prices --url https://example.test/prices.csv
 
 Товар ищется по штрихкоду: цены для неизвестных штрихкодов пропускаются,
 потому что реальный фид магазина всегда шире нашего каталога.
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import sys
 import uuid
@@ -32,6 +34,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Iterator
+from urllib.parse import urlsplit
+
+import httpx
 
 from .config import settings
 from .postgrest import BATCH_SIZE, PostgrestClient
@@ -40,6 +45,8 @@ _NAMESPACE = uuid.NAMESPACE_URL
 _MIN_BARCODE = 6
 _MAX_BARCODE = 14
 _MAX_SHOWN_UNKNOWN = 10
+_FEED_TIMEOUT_SECONDS = 30.0
+_MAX_FEED_BYTES = 10 * 1024 * 1024
 _TRUE_VALUES = {"true", "1", "yes", "y", "да"}
 _FALSE_VALUES = {"false", "0", "no", "n", "нет"}
 _STORE_TYPES = {"online", "offline"}
@@ -159,8 +166,8 @@ def parse_row(raw: dict[str, Any], *, line: int) -> PriceRow:
         raise ValueError(f"строка {line}: {exc}") from exc
 
 
-def _read_csv(path: Path) -> list[tuple[int, dict[str, Any]]]:
-    with path.open(encoding="utf-8-sig", newline="") as handle:
+def _read_csv_text(text: str) -> list[tuple[int, dict[str, Any]]]:
+    with io.StringIO(text, newline="") as handle:
         sample = handle.read(4096)
         handle.seek(0)
         try:
@@ -181,8 +188,8 @@ def _read_csv(path: Path) -> list[tuple[int, dict[str, Any]]]:
     return rows
 
 
-def _read_json(path: Path) -> list[tuple[int, dict[str, Any]]]:
-    data = json.loads(path.read_text(encoding="utf-8-sig"))
+def _read_json_text(text: str) -> list[tuple[int, dict[str, Any]]]:
+    data = json.loads(text)
     if isinstance(data, dict):
         data = data.get("offers")
     if not isinstance(data, list):
@@ -197,18 +204,99 @@ def _read_json(path: Path) -> list[tuple[int, dict[str, Any]]]:
     return rows
 
 
+def _parse_feed_text(text: str, format_name: str) -> list[PriceRow]:
+    if format_name == "csv":
+        raw_rows = _read_csv_text(text)
+    elif format_name == "json":
+        raw_rows = _read_json_text(text)
+    else:
+        raise ValueError("поддерживаются форматы csv и json")
+    return [parse_row(raw, line=line) for line, raw in raw_rows]
+
+
 def read_feed(path: Path) -> list[PriceRow]:
-    """Читает и проверяет фид; при ошибке сообщает номер строки."""
+    """Читает и проверяет локальный фид; при ошибке сообщает номер строки."""
     if not path.is_file():
         raise FileNotFoundError(f"файл не найден: {path}")
     suffix = path.suffix.lower()
     if suffix == ".csv":
-        raw_rows = _read_csv(path)
+        format_name = "csv"
     elif suffix == ".json":
-        raw_rows = _read_json(path)
+        format_name = "json"
     else:
         raise ValueError("поддерживаются файлы .csv и .json")
-    return [parse_row(raw, line=line) for line, raw in raw_rows]
+    return _parse_feed_text(path.read_text(encoding="utf-8-sig"), format_name)
+
+
+def _detect_remote_format(
+    response: httpx.Response, url: str, text: str
+) -> str:
+    content_type = response.headers.get("content-type", "").lower()
+    if "json" in content_type:
+        return "json"
+    if "csv" in content_type:
+        return "csv"
+    path = urlsplit(url).path.lower()
+    if path.endswith(".json"):
+        return "json"
+    if path.endswith(".csv"):
+        return "csv"
+    # Неизвестный URL без расширения и Content-Type: sniffится первая
+    # непустая скобка JSON, иначе считаем CSV с заголовком.
+    return "json" if text.lstrip().startswith(("[", "{")) else "csv"
+
+
+def read_feed_url(
+    url: str,
+    *,
+    format_hint: str | None = None,
+    client: httpx.Client | None = None,
+) -> list[PriceRow]:
+    """Скачивает фид цен по http/https и проверяет его до записи."""
+    raw_url = url.strip()
+    if not raw_url.startswith(("http://", "https://")):
+        raise ValueError("URL фида должен начинаться с http:// или https://")
+    if format_hint not in (None, "csv", "json"):
+        raise ValueError("поддерживаются форматы csv и json")
+
+    own_client = client is None
+    if client is None:
+        client = httpx.Client(
+            follow_redirects=True,
+            timeout=_FEED_TIMEOUT_SECONDS,
+            headers={"User-Agent": "CraftBuddy/1.0 (price feed importer)"},
+        )
+
+    try:
+        try:
+            response = client.get(raw_url)
+            response.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            raise ValueError(
+                f"не удалось скачать фид: HTTP {exc.response.status_code}"
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise ValueError(
+                f"не удалось скачать фид: {type(exc).__name__}"
+            ) from exc
+
+        content = response.content
+        if len(content) > _MAX_FEED_BYTES:
+            raise ValueError(
+                f"фид больше {_MAX_FEED_BYTES // (1024 * 1024)} МБ"
+            )
+        try:
+            text = content.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ValueError("фид должен быть в кодировке UTF-8") from exc
+
+        format_name = format_hint or _detect_remote_format(
+            response, raw_url, text
+        )
+        return _parse_feed_text(text, format_name)
+    finally:
+        if own_client:
+            client.close()
 
 
 def _chunks(values: list[str], size: int = BATCH_SIZE) -> Iterator[list[str]]:
@@ -393,11 +481,20 @@ def main(argv: list[str] | None = None) -> int:
         prog="python -m app.prices",
         description="Импорт цен магазинов в Supabase.",
     )
-    parser.add_argument(
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument(
         "--feed",
-        required=True,
         type=Path,
-        help="файл .json или .csv с предложениями",
+        help="локальный файл .json или .csv с предложениями",
+    )
+    source.add_argument(
+        "--url",
+        help="http/https URL фида .json или .csv (например, из CI-секрета)",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("csv", "json"),
+        help="формат удалённого фида, если его не видно по URL/Content-Type",
     )
     parser.add_argument(
         "--dry-run",
@@ -407,7 +504,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        rows = read_feed(args.feed)
+        if args.url:
+            rows = read_feed_url(args.url, format_hint=args.format)
+        else:
+            if args.format:
+                raise ValueError("--format используется только вместе с --url")
+            rows = read_feed(args.feed)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"Не удалось прочитать фид: {exc}", file=sys.stderr)
         return 1

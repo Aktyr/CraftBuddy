@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app.prices import PriceSink, read_feed
+from app.prices import PriceSink, read_feed, read_feed_url
 
 
 def test_reads_csv_with_bom_and_semicolon(tmp_path: Path):
@@ -82,6 +82,106 @@ def test_rejects_negative_price(tmp_path: Path):
 
     with pytest.raises(ValueError, match="больше нуля"):
         read_feed(feed)
+
+
+def _remote_client(handler) -> httpx.Client:
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def test_reads_remote_csv_by_content_type_and_url_without_extension():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url == "https://feeds.example.test/export"
+        body = (
+            "barcode;store;price;volume_ml\n"
+            "4600000000017;Лавка;249,90;500\n"
+        ).encode("utf-8")
+        return httpx.Response(
+            200, content=body, headers={"content-type": "text/csv; charset=utf-8"}
+        )
+
+    client = _remote_client(handler)
+    rows = read_feed_url("https://feeds.example.test/export", client=client)
+    client.close()
+    assert len(rows) == 1
+    assert rows[0].price == Decimal("249.90")
+    assert rows[0].volume_ml == 500
+
+
+def test_reads_remote_json_by_url_extension_and_sniffs_without_extension():
+    body = json.dumps(
+        [{"barcode": "4600000000017", "store": "Лавка", "price": 189}]
+    ).encode("utf-8")
+
+    def by_extension(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            content=body,
+            headers={"content-type": "application/octet-stream"},
+        )
+
+    client = _remote_client(by_extension)
+    rows = read_feed_url("https://feeds.example.test/prices.json", client=client)
+    client.close()
+    assert rows[0].price == Decimal("189.00")
+
+    def sniffed(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, content=body, headers={"content-type": "text/plain"}
+        )
+
+    client = _remote_client(sniffed)
+    rows = read_feed_url("https://feeds.example.test/download", client=client)
+    client.close()
+    assert rows[0].store == "Лавка"
+
+
+def test_remote_csv_uses_explicit_format_hint():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            content="barcode,store,price\n4600000000017,Лавка,210\n".encode("utf-8"),
+            headers={"content-type": "text/plain"},
+        )
+
+    client = _remote_client(handler)
+    rows = read_feed_url(
+        "https://feeds.example.test/download",
+        format_hint="csv",
+        client=client,
+    )
+    client.close()
+    assert rows[0].price == Decimal("210.00")
+
+
+def test_remote_feed_reports_http_error_invalid_row_and_bad_url():
+    def not_found(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404)
+
+    client = _remote_client(not_found)
+    with pytest.raises(ValueError, match="HTTP 404"):
+        read_feed_url("https://feeds.example.test/prices.json", client=client)
+    client.close()
+
+    with pytest.raises(ValueError, match="http:// или https://"):
+        read_feed_url("ftp://feeds.example.test/prices.json")
+    with pytest.raises(ValueError, match="csv и json"):
+        read_feed_url(
+            "https://feeds.example.test/prices.json", format_hint="xml"
+        )
+
+    def bad_row(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json=[
+                {"barcode": "4600000000017", "store": "Лавка", "price": 189},
+                {"barcode": "4600000000017", "store": "", "price": 189},
+            ],
+        )
+
+    client = _remote_client(bad_row)
+    with pytest.raises(ValueError, match="строка 2: не указан магазин"):
+        read_feed_url("https://feeds.example.test/prices.json", client=client)
+    client.close()
 
 
 def _sink(handler, **kwargs) -> tuple[PriceSink, httpx.Client]:

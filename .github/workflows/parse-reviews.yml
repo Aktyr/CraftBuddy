@@ -52,3 +52,23 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python -m app.parsers.supabase_ingest --live
+
+      - name: Check price feed secret
+        id: price_feed
+        env:
+          PRICES_FEED_URL: ${{ secrets.PRICES_FEED_URL }}
+        run: |
+          if [ -n "$PRICES_FEED_URL" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "PRICES_FEED_URL is not set; price import skipped."
+          fi
+
+      - name: Import store prices
+        if: steps.price_feed.outputs.present == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          PRICES_FEED_URL: ${{ secrets.PRICES_FEED_URL }}
+        run: python -m app.prices --url "$PRICES_FEED_URL"
