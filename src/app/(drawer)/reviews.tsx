@@ -42,6 +42,12 @@ import {
   summarizeOffersByBeer,
   type BeerOfferSummary,
 } from "../../lib/offers";
+import {
+  loadCachedOfferSummaries,
+  OFFER_SUMMARY_CACHE_TTL_MS,
+  removeCachedOfferSummaries,
+  saveCachedOfferSummaries,
+} from "../../lib/offersCache";
 import type { ReviewSortMode } from "../../lib/reviews";
 import {
   fetchSupabaseOffersForBeers,
@@ -224,10 +230,9 @@ export default function ReviewsScreen() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  /** Догружает цены для показанных сортов; при ошибке просто не показывает их. */
+  /** Догружает цены для показанных сортов и держит последний кэш офлайн. */
   const ensureOffers = useCallback(
     async (beerIds: (string | null | undefined)[], force = false) => {
-      if (!isSupabaseConfigured) return;
       if (force) requestedOfferBeers.current.clear();
 
       const missing = [
@@ -240,16 +245,42 @@ export default function ReviewsScreen() {
       if (missing.length === 0) return;
 
       missing.forEach((id) => requestedOfferBeers.current.add(id));
+      const cached = await loadCachedOfferSummaries(missing);
+      const cachedSummaries: Record<string, BeerOfferSummary> = {};
+      for (const id of missing) {
+        if (cached[id]) cachedSummaries[id] = cached[id].summary;
+      }
+      if (Object.keys(cachedSummaries).length > 0) {
+        setOfferSummaries((current) => ({ ...current, ...cachedSummaries }));
+      }
+      if (!isSupabaseConfigured) return;
+
+      const now = Date.now();
+      const toFetch = missing.filter((id) => {
+        const entry = cached[id];
+        return (
+          force ||
+          !entry ||
+          now - entry.fetchedAt >= OFFER_SUMMARY_CACHE_TTL_MS
+        );
+      });
+      if (toFetch.length === 0) return;
+
       try {
-        const offers = await fetchSupabaseOffersForBeers(missing);
+        const offers = await fetchSupabaseOffersForBeers(toFetch);
         const summaries = summarizeOffersByBeer(offers);
         setOfferSummaries((current) => {
           const next = { ...current };
-          for (const id of missing) delete next[id];
+          for (const id of toFetch) delete next[id];
           return { ...next, ...summaries };
         });
+        const absent = toFetch.filter((id) => !summaries[id]);
+        await Promise.all([
+          saveCachedOfferSummaries(summaries),
+          removeCachedOfferSummaries(absent),
+        ]);
       } catch (error) {
-        missing.forEach((id) => requestedOfferBeers.current.delete(id));
+        toFetch.forEach((id) => requestedOfferBeers.current.delete(id));
         console.warn("Не удалось загрузить цены для отзывов:", error);
       }
     },
