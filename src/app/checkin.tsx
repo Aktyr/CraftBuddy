@@ -256,6 +256,17 @@ export default function CheckinScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <Text style={styles.title}>{headerTitle}</Text>
+          {params.scannedBarcode &&
+            !isRepeatMode &&
+            !editingCheckin &&
+            !params.scannedName && (
+              <View style={styles.scanNotice}>
+                <Text style={styles.scanNoticeText}>
+                  Штрихкод не найден в каталоге. Заполните сорт вручную — код
+                  сохранится в чекине.
+                </Text>
+              </View>
+            )}
           <Text style={styles.label}>
             Название сорта <Text style={styles.required}>*</Text>
           </Text>
@@ -497,6 +508,21 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     color: colors.textPrimary,
     marginBottom: 20,
+  },
+  scanNotice: {
+    backgroundColor: colors.infoSoft,
+    borderWidth: 1,
+    borderColor: colors.info,
+    borderRadius: 10,
+    padding: 12,
+    marginTop: -4,
+    marginBottom: 8,
+  },
+  scanNoticeText: {
+    color: colors.infoText,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "600",
   },
   label: {
     fontSize: 14,
